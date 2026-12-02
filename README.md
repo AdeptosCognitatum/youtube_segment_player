@@ -18,7 +18,7 @@ The project is intentionally local-first. The application files can be shared as
 - Replay is explicit; looping is not currently implemented.
 - No backend, database, build tooling, API key, video download, or third-party runtime dependency is used.
 
-## Current status: Phase 1 proof of concept
+## Current status: Phase 2 implementation
 
 Implemented controls:
 
@@ -27,6 +27,10 @@ Implemented controls:
 - Segment end time
 - Fade-out duration
 - Play and Replay
+- Pause, loop, and optional autoplay
+- Shared dual-handle video timeline
+- Numeric and draggable fade-in/fade-out controls
+- Draggable plateau-volume control
 - Basic validation and status/error reporting
 
 The acceptance video used so far is:
@@ -72,7 +76,7 @@ Confirmed manually:
 - `file://` launch: YouTube Error 153.
 - Localhost HTTP launch: embed loaded and playback worked.
 
-The following behavior is implemented but still benefits from broader manual verification across browsers:
+The Phase 2 behavior is implemented but still requires manual acceptance testing across browsers:
 
 - Start and end enforcement
 - Fade-out timing
@@ -82,10 +86,13 @@ The following behavior is implemented but still benefits from broader manual ver
 - Replay after completion
 - Natural YouTube video end
 - Invalid bounds and unavailable videos
+- Timeline and envelope drag/field synchronization
+- Overlapping fades and zero-duration fades
+- Looping and blocked autoplay feedback
 
 Timing and volume updates are best effort. The player does not claim frame-accurate stopping or frame-synchronous volume changes.
 
 ## Project boundaries
 
-The current work stops at Phase 1. Later phases may add the dual-handle timeline, audio envelope controls, URL configuration, JSON import/export, and configured HTML export, but none of those are part of the current proof of concept.
+The current work stops at Phase 2. Later phases may add URL configuration, JSON import/export, and configured HTML export. Those features are not implemented yet.
 
