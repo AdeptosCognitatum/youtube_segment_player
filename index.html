@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Segment Player — Phase 1</title>
+  <style>
+    body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font: 16px system-ui, sans-serif; }
+    label { display: block; margin: .7rem 0; }
+    input { box-sizing: border-box; width: 100%; max-width: 28rem; padding: .35rem; }
+    button { margin: .4rem .4rem .8rem 0; padding: .45rem .8rem; }
+    #player { margin-top: 1rem; max-width: 640px; aspect-ratio: 16 / 9; }
+    #player iframe { width: 100%; height: 100%; }
+    #status { white-space: pre-wrap; min-height: 2.5rem; }
+  </style>
+</head>
+<body>
+  <h1>YouTube Segment Player</h1>
+  <label>Video URL or ID
+    <input id="video" value="GHDVErAq19A" autocomplete="off">
+  </label>
+  <label>Start (seconds)
+    <input id="start" type="number" min="0" step="0.001" value="10">
+  </label>
+  <label>End (seconds; blank means video duration)
+    <input id="end" type="number" min="0" step="0.001" value="112">
+  </label>
+  <label>Fade-out (seconds)
+    <input id="fadeout" type="number" min="0" step="0.001" value="5">
+  </label>
+  <button id="play" type="button">Play</button>
+  <button id="replay" type="button">Replay</button>
+  <p id="status" role="status">Loading YouTube API…</p>
+  <div id="player"></div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    let player;
+    let timer;
+    let playbackToken = 0;
+    let apiReady = false;
+    let duration = 0;
+    let lastVolume = null;
+    const $ = (id) => document.getElementById(id);
+
+    function status(message) { $("status").textContent = message; }
+
+    function extractVideoId(value) {
+      const text = value.trim();
+      if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+      try {
+        const url = new URL(text);
+        if (url.hostname === "youtu.be") return url.pathname.slice(1).split("/")[0];
+        if (url.hostname.endsWith("youtube.com")) {
+          if (url.pathname === "/watch") return url.searchParams.get("v");
+          const parts = url.pathname.split("/");
+          const marker = parts.findIndex((part) => part === "embed" || part === "shorts");
+          if (marker >= 0) return parts[marker + 1];
+        }
+      } catch (_) { /* validation below reports the error */ }
+      return null;
+    }
+
+    function numberValue(id, fallback) {
+      const raw = $(id).value.trim();
+      if (raw === "" && fallback !== undefined) return fallback;
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : NaN;
+    }
+
+    function readConfig() {
+      const videoId = extractVideoId($("video").value);
+      const start = numberValue("start");
+      const end = numberValue("end");
+      const fadeout = numberValue("fadeout", 0);
+      if (!videoId) throw new Error("Enter a valid YouTube video ID or URL.");
+      if (![start, end, fadeout].every(Number.isFinite) || start < 0 || end < 0 || fadeout < 0) {
+        throw new Error("Start, end and fade-out must be finite nonnegative numbers.");
+      }
+      if (end <= start) throw new Error("End must be greater than start.");
+      if (duration && end > duration) throw new Error(`End must be at most ${duration.toFixed(3)} seconds.`);
+      if (fadeout > end - start) throw new Error("Fade-out cannot exceed the segment length.");
+      return { videoId, start, end, fadeout };
+    }
+
+    function stopTimer() {
+      if (timer !== undefined) { clearInterval(timer); timer = undefined; }
+    }
+
+    function setVolume(volume) {
+      const rounded = Math.round(Math.max(0, Math.min(100, volume)));
+      if (rounded !== lastVolume) { player.setVolume(rounded); lastVolume = rounded; }
+    }
+
+    function monitor(config, token) {
+      stopTimer();
+      const tick = () => {
+        if (token !== playbackToken || !player) return;
+        const time = player.getCurrentTime();
+        if (time < config.start - 0.25) {
+          player.seekTo(config.start, true);
+          return;
+        }
+        if (time >= config.end) {
+          setVolume(0);
+          player.pauseVideo();
+          stopTimer();
+          status(`Completed at ${time.toFixed(3)}s (target ${config.end.toFixed(3)}s).`);
+          return;
+        }
+        const gain = config.fadeout ? Math.max(0, Math.min(1, (config.end - time) / config.fadeout)) : 1;
+        setVolume(100 * gain);
+      };
+      tick();
+      timer = setInterval(tick, 50);
+    }
+
+    function playSegment(replay) {
+      if (!apiReady || !player) { status("YouTube player is not ready."); return; }
+      let config;
+      try { config = readConfig(); } catch (error) { status(error.message); return; }
+      const token = ++playbackToken;
+      stopTimer();
+      if (replay || player.getPlayerState() === YT.PlayerState.ENDED) player.seekTo(config.start, true);
+      setVolume(100);
+      player.playVideo();
+      status(`Playing ${config.start.toFixed(3)}–${config.end.toFixed(3)}s.`);
+      monitor(config, token);
+    }
+
+    function onYouTubeIframeAPIReady() {
+      apiReady = true;
+      player = new YT.Player("player", {
+        videoId: "GHDVErAq19A",
+        playerVars: { playsinline: 1 },
+        events: { onReady: onPlayerReady, onStateChange: onStateChange, onError: onPlayerError }
+      });
+    }
+
+    function onPlayerReady(event) {
+      duration = event.target.getDuration();
+      status(`Ready. Video duration: ${duration ? duration.toFixed(3) + "s" : "waiting for metadata"}. Playback requires Play.`);
+    }
+
+    function onStateChange(event) {
+      if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.BUFFERING) stopTimer();
+      if (event.data === YT.PlayerState.PLAYING && timer === undefined) {
+        try { monitor(readConfig(), playbackToken); } catch (error) { status(error.message); stopTimer(); }
+      }
+      if (event.data === YT.PlayerState.ENDED) { stopTimer(); status("YouTube reported natural end."); }
+    }
+
+    function onPlayerError(event) { stopTimer(); status(`YouTube player error code: ${event.data}`); }
+
+    $("play").addEventListener("click", () => playSegment(false));
+    $("replay").addEventListener("click", () => playSegment(true));
+    $("video").addEventListener("change", () => {
+      const id = extractVideoId($("video").value);
+      if (id && player && id !== player.getVideoData().video_id) { playbackToken++; stopTimer(); lastVolume = null; duration = 0; player.loadVideoById(id); }
+    });
+  </script>
+</body>
+</html>
