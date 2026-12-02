@@ -1,31 +1,586 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouTube Segment Player</title>
-<style>
-body{max-width:760px;margin:2rem auto;padding:0 1rem;font:16px system-ui,sans-serif}label{display:block;margin:.6rem 0}input{box-sizing:border-box;max-width:18rem;padding:.35rem}button{margin:.35rem .35rem .65rem 0;padding:.4rem .7rem}.control{margin:1rem 0}#player{margin-top:1rem;max-width:640px;aspect-ratio:16/9}#player iframe{width:100%;height:100%}#status{white-space:pre-wrap;min-height:2.5rem}.track{position:relative;height:28px;margin:1rem 10px;background:#ddd;border-radius:14px;touch-action:none}.selected{position:absolute;top:0;height:100%;background:#75aadb}.handle{position:absolute;top:-6px;width:18px;height:40px;margin-left:-9px;border:2px solid #174b7a;border-radius:5px;background:#fff;cursor:ew-resize;touch-action:none}.axis{display:flex;justify-content:space-between;font-size:.85rem}.envelope{position:relative;height:130px;border:1px solid #999;background:linear-gradient(180deg,#fff,#eef5fb);touch-action:none}.envelope svg{width:100%;height:100%}.env-handle{position:absolute;width:16px;height:16px;margin:-8px;border:2px solid #174b7a;border-radius:50%;background:#fff;cursor:grab;touch-action:none}
-</style></head>
-<body>
-<h1>YouTube Segment Player</h1>
-<label>Video URL or ID <input id="video" value="GHDVErAq19A" style="width:100%" autocomplete="off"></label>
-<section class="control"><label>Start <input id="start" type="number" min="0" step="0.001" value="10"> seconds</label><label>End <input id="end" type="number" min="0" step="0.001" value="112"> seconds</label><div id="timeline" class="track" role="group" aria-label="Video segment range"><div id="selected" class="selected"></div><button class="handle" id="startHandle" aria-label="Segment start"></button><button class="handle" id="endHandle" aria-label="Segment end"></button></div><div class="axis"><span>0</span><span id="durationLabel">duration unavailable</span></div></section>
-<section class="control"><label>Fade-in <input id="fadein" type="number" min="0" step="0.001" value="0"> seconds</label><label>Fade-out <input id="fadeout" type="number" min="0" step="0.001" value="5"> seconds</label><label>Volume <input id="volume" type="number" min="0" max="100" step="1" value="100">%</label><div id="envelope" class="envelope" aria-label="Audio envelope graph"><svg aria-hidden="true"><polyline id="envelopeLine" fill="none" stroke="#174b7a" stroke-width="3"></polyline></svg><button class="env-handle" id="fadeinHandle" aria-label="Fade-in end"></button><button class="env-handle" id="fadeoutHandle" aria-label="Fade-out start"></button><button class="env-handle" id="volumeHandle" aria-label="Normal volume"></button></div><div class="axis"><span>segment start</span><span>segment end</span></div></section>
-<label><input id="loop" type="checkbox"> Loop</label><label><input id="autoplay" type="checkbox"> Attempt autoplay</label><button id="play" type="button">Play</button><button id="pause" type="button">Pause</button><button id="replay" type="button">Replay</button><p id="status" role="status">Loading YouTube API…</p><div id="player"></div>
-<script src="https://www.youtube.com/iframe_api"></script>
-<script>
-let player,apiReady=false,duration=0,timer,token=0,lastVolume=null,drag=null;const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));const status=m=>$("status").textContent=m;
-function extract(value){const s=value.trim();if(/^[\w-]{11}$/.test(s))return s;try{const u=new URL(s);if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];if(u.hostname.endsWith('youtube.com')){if(u.pathname==='/watch')return u.searchParams.get('v');const p=u.pathname.split('/'),i=p.findIndex(x=>x==='embed'||x==='shorts');return i>=0?p[i+1]:null}}catch(e){}return null}
-function num(id,blank){const s=$(id).value.trim();if(s===''&&blank!==undefined)return blank;const v=Number(s);return Number.isFinite(v)?v:NaN}
-function draft(){return{start:num('start',0),end:num('end',duration||1),fadein:num('fadein',0),fadeout:num('fadeout',0),volume:num('volume',100)}}
-function config(){const videoId=extract($("video").value),start=num('start'),end=num('end'),fadein=num('fadein',0),fadeout=num('fadeout',0),volume=num('volume',100),loop=$("loop").checked,autoplay=$("autoplay").checked;if(!videoId)throw Error('Enter a valid YouTube video ID or URL.');if(![start,end,fadein,fadeout,volume].every(Number.isFinite)||start<0||end<=start||fadein<0||fadeout<0||volume<0||volume>100)throw Error('Enter valid nonnegative values; end must exceed start and volume must be 0–100.');if(duration&&end>duration)throw Error(`End must be at most ${duration.toFixed(3)} seconds.`);if(fadein+fadeout>end-start)throw Error('Fade-in and fade-out cannot overlap.');return{videoId,start,end,fadein,fadeout,volume,loop,autoplay}}
-function setInput(id,v){$(id).value=String(Math.round(v*1000)/1000)}
-function render(){const c=draft(),d=duration||Math.max(c.end,c.start+1,1),start=clamp(Number.isFinite(c.start)?c.start:0,0,d),end=clamp(Number.isFinite(c.end)?c.end:start+.001,start+.001,d),span=Math.max(end-start,.001),fadein=Number.isFinite(c.fadein)?Math.max(0,c.fadein):0,fadeout=Number.isFinite(c.fadeout)?Math.max(0,c.fadeout):0,volume=Number.isFinite(c.volume)?clamp(c.volume,0,100):100,ei=clamp(fadein/span*100,0,100),eo=clamp(100-fadeout/span*100,0,100);$("startHandle").style.left=`${start/d*100}%`;$('endHandle').style.left=`${end/d*100}%`;$('selected').style.left=`${start/d*100}%`;$('selected').style.width=`${Math.max(0,(end-start)/d*100)}%`;$('envelopeLine').setAttribute('points',`0,100 ${ei},${100-volume} ${eo},${100-volume} 100,100`);$('fadeinHandle').style.left=`${ei}%`;$('fadeoutHandle').style.left=`${eo}%`;$('volumeHandle').style.left=`${(ei+eo)/2}%`;$('volumeHandle').style.top=`${100-volume}%`}
-function stopTimer(){if(timer){clearInterval(timer);timer=null}}function setVolume(v){v=Math.round(clamp(v,0,100));if(v!==lastVolume){player.setVolume(v);lastVolume=v}}
-function monitor(c,t){stopTimer();const tick=()=>{if(t!==token)return;const now=player.getCurrentTime();if(now<c.start-.25){player.seekTo(c.start,true);return}if(now>=c.end){setVolume(0);stopTimer();if(c.loop){player.seekTo(c.start,true);setVolume(c.volume);player.playVideo();monitor(c,t)}else{player.pauseVideo();status(`Completed at ${now.toFixed(3)}s.`)}return}const a=c.fadein?clamp((now-c.start)/c.fadein,0,1):1,b=c.fadeout?clamp((c.end-now)/c.fadeout,0,1):1;setVolume(c.volume*Math.min(a,b))};tick();timer=setInterval(tick,50)}
-function play(replay){if(!apiReady||!player)return status('YouTube player is not ready.');let c;try{c=config()}catch(e){return status(e.message)}token++;stopTimer();const now=player.getCurrentTime();if(replay||player.getPlayerState()===YT.PlayerState.ENDED||now<c.start||now>=c.end)player.seekTo(c.start,true);setVolume(c.volume*(c.fadein?0:1));player.playVideo();status(`Playing ${c.start.toFixed(3)}–${c.end.toFixed(3)}s.`);monitor(c,token)}
-function onYouTubeIframeAPIReady(){apiReady=true;player=new YT.Player('player',{videoId:'GHDVErAq19A',playerVars:{playsinline:1},events:{onReady:onReady,onStateChange:onState,onError:e=>{stopTimer();status(`YouTube player error code: ${e.data}`)}}})}function onReady(e){duration=e.target.getDuration();$('durationLabel').textContent=`${duration.toFixed(3)} seconds`;render();status(`Ready. Duration: ${duration.toFixed(3)}s. Playback requires Play.`);if($('autoplay').checked)play(false)}function onState(e){if(e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.BUFFERING)stopTimer();if(e.data===YT.PlayerState.PLAYING&&!timer){try{monitor(config(),token)}catch(x){status(x.message)}}if(e.data===YT.PlayerState.ENDED){stopTimer();if(!$('loop').checked)status('YouTube reported natural end.')}}
-function beginDrag(kind,id,event){event.preventDefault();const move=e=>{const box=$(kind==='video'?'timeline':'envelope').getBoundingClientRect(),x=clamp((e.clientX-box.left)/box.width,0,1),y=clamp((e.clientY-box.top)/box.height,0,1),c=draft();if(kind==='video'){const d=duration||Math.max(c.end,c.start+1,1),v=x*d,minGap=Math.min(.001,d/100000);setInput(id==='start'?'start':'end',id==='start'?clamp(v,0,c.end-minGap):clamp(v,c.start+minGap,d))}else{const span=Math.max(c.end-c.start,0),fadeRoom=Math.max(0,span);if(id==='in')setInput('fadein',clamp(x*fadeRoom,0,Math.max(0,fadeRoom-c.fadeout)));else if(id==='out')setInput('fadeout',clamp((1-x)*fadeRoom,0,Math.max(0,fadeRoom-c.fadein)));else setInput('volume',Math.round((1-y)*100));}render()};const up=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',up);try{config();status('Configuration ready.')}catch(e){status(e.message)}};window.addEventListener('pointermove',move);window.addEventListener('pointerup',up)}
-[['startHandle','video','start'],['endHandle','video','end'],['fadeinHandle','audio','in'],['fadeoutHandle','audio','out'],['volumeHandle','audio','volume']].forEach(([id,k,x])=>$(id).addEventListener('pointerdown',e=>beginDrag(k,x,e)));['start','end','fadein','fadeout','volume'].forEach(id=>$(id).addEventListener('input',render));['start','end','fadein','fadeout','volume'].forEach(id=>$(id).addEventListener('change',()=>{token++;stopTimer();if(player)player.pauseVideo();render();try{config();status('Configuration ready.')}catch(e){status(e.message)}}));$('play').onclick=()=>play(false);$('replay').onclick=()=>play(true);$('pause').onclick=()=>{token++;stopTimer();if(player)player.pauseVideo()};$('video').onchange=()=>{const id=extract($('video').value);if(id&&player){token++;stopTimer();duration=0;player.loadVideoById(id)}};
-setTimeout(()=>{if(!apiReady)status('YouTube API did not load. Check the internet connection, browser extensions, or reload the localhost page.')},10000);
-</script></body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YouTube Segment Player</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --page-background: #16181d;
+        --page-foreground: #f2f4f8;
+        --muted-foreground: #b8c0cc;
+        --control-background: #242831;
+        --control-border: #707887;
+        --track-background: #454b57;
+        --selected-background: #4d91cf;
+        --envelope-background: linear-gradient(180deg, #242831, #1c2938);
+        --accent: #8bc5ff;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+        --page-background: #ffffff;
+        --page-foreground: #111111;
+        --muted-foreground: #4f5661;
+        --control-background: #ffffff;
+        --control-border: #777777;
+        --track-background: #dddddd;
+        --selected-background: #75aadb;
+        --envelope-background: linear-gradient(180deg, #ffffff, #eef5fb);
+        --accent: #174b7a;
+      }
+      body {
+        max-width: 760px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        font:
+          16px system-ui,
+          sans-serif;
+        color: var(--page-foreground);
+        background: var(--page-background);
+      }
+      label {
+        display: block;
+        margin: 0.6rem 0;
+      }
+      input {
+        box-sizing: border-box;
+        max-width: 18rem;
+        padding: 0.35rem;
+        color: var(--page-foreground);
+        background: var(--control-background);
+        border: 1px solid var(--control-border);
+      }
+      button {
+        margin: 0.35rem 0.35rem 0.65rem 0;
+        padding: 0.4rem 0.7rem;
+        color: var(--page-foreground);
+        background: var(--control-background);
+        border: 1px solid var(--control-border);
+      }
+      .control {
+        margin: 1rem 0;
+      }
+      #player {
+        margin-top: 1rem;
+        max-width: 640px;
+        aspect-ratio: 16/9;
+      }
+      #player iframe {
+        width: 100%;
+        height: 100%;
+      }
+      #status {
+        white-space: pre-wrap;
+        min-height: 2.5rem;
+      }
+      .track {
+        position: relative;
+        height: 28px;
+        margin: 1rem 10px;
+        background: var(--track-background);
+        border-radius: 14px;
+        touch-action: none;
+      }
+      .selected {
+        position: absolute;
+        top: 0;
+        height: 100%;
+        background: var(--selected-background);
+      }
+      .handle {
+        position: absolute;
+        top: -6px;
+        width: 18px;
+        height: 40px;
+        margin-left: -9px;
+        border: 2px solid var(--accent);
+        border-radius: 5px;
+        background: #fff;
+        cursor: ew-resize;
+        touch-action: none;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+      }
+      .envelope {
+        position: relative;
+        height: 130px;
+        border: 1px solid var(--control-border);
+        background: var(--envelope-background);
+        touch-action: none;
+      }
+      .envelope svg {
+        width: 100%;
+        height: 100%;
+      }
+      .env-handle {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        margin: -8px;
+        border: 2px solid var(--accent);
+        border-radius: 50%;
+        background: #fff;
+        cursor: grab;
+        touch-action: none;
+      }
+      .fade-handle {
+        width: 22px;
+        height: 22px;
+        bottom: -11px;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: var(--accent);
+        cursor: ew-resize;
+      }
+      #fadeinHandle {
+        transform: translateX(-100%);
+        clip-path: polygon(0 50%, 100% 0, 100% 100%);
+      }
+      #fadeoutHandle {
+        transform: translateX(0);
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+      }
+      #volumeHandle {
+        width: 28px;
+        height: 28px;
+        margin: -14px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: var(--accent);
+        font-size: 24px;
+        line-height: 28px;
+        cursor: ns-resize;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>YouTube Segment Player</h1>
+    <label>
+      <input id="lightTheme" type="checkbox" />
+      Light theme
+    </label>
+    <label
+      >Video URL or ID
+      <input
+        id="video"
+        value="5d12mfIvBGw"
+        style="width: 100%"
+        autocomplete="off"
+    /></label>
+    <section class="control">
+      <label
+        >Start
+        <input id="start" type="number" min="0" step="0.001" value="0" />
+        seconds</label
+      ><label
+        >End
+        <input id="end" type="number" min="0" step="0.001" />
+        seconds</label
+      >
+      <div
+        id="timeline"
+        class="track"
+        role="group"
+        aria-label="Video segment range"
+      >
+        <div id="selected" class="selected"></div>
+        <button
+          class="handle"
+          id="startHandle"
+          aria-label="Segment start"
+        ></button
+        ><button
+          class="handle"
+          id="endHandle"
+          aria-label="Segment end"
+        ></button>
+      </div>
+      <div class="axis">
+        <span>0</span><span id="durationLabel">duration unavailable</span>
+      </div>
+    </section>
+    <section class="control">
+      <label
+        >Fade-in
+        <input id="fadein" type="number" min="0" step="0.001" value="0" />
+        seconds</label
+      ><label
+        >Fade-out
+        <input id="fadeout" type="number" min="0" step="0.001" value="5" />
+        seconds</label
+      ><label
+        >Volume
+        <input
+          id="volume"
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          value="100"
+        />%</label
+      >
+      <div id="envelope" class="envelope" aria-label="Audio envelope graph">
+        <svg aria-hidden="true">
+          <polyline
+            id="envelopeLine"
+            fill="none"
+            stroke="var(--accent)"
+            stroke-width="3"
+          ></polyline></svg
+        ><button
+          class="env-handle fade-handle"
+          id="fadeinHandle"
+          aria-label="Fade-in end"
+        ></button
+        ><button
+          class="env-handle fade-handle"
+          id="fadeoutHandle"
+          aria-label="Fade-out start"
+        ></button
+        ><button
+          class="env-handle"
+          id="volumeHandle"
+          aria-label="Normal volume"
+        >🔊</button>
+      </div>
+      <div class="axis"><span>segment start</span><span>segment end</span></div>
+    </section>
+    <label><input id="loop" type="checkbox" /> Loop</label
+    ><label><input id="autoplay" type="checkbox" /> Attempt autoplay</label
+    ><button id="play" type="button">Play</button
+    ><button id="pause" type="button">Pause</button
+    ><button id="replay" type="button">Replay</button>
+    <p id="status" role="status">Loading YouTube API…</p>
+    <div id="player"></div>
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+      let player,
+        apiReady = false,
+        duration = 0,
+        timer,
+        token = 0,
+        lastVolume = null,
+        drag = null;
+      const $ = (id) => document.getElementById(id),
+        clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const status = (m) => ($("status").textContent = m);
+      const lightTheme = $("lightTheme");
+      function applyTheme() {
+        document.documentElement.dataset.theme = lightTheme.checked ? "light" : "dark";
+        localStorage.setItem("youtube-segment-player-theme", lightTheme.checked ? "light" : "dark");
+      }
+      lightTheme.checked = localStorage.getItem("youtube-segment-player-theme") === "light";
+      applyTheme();
+      lightTheme.addEventListener("change", applyTheme);
+      function extract(value) {
+        const s = value.trim();
+        if (/^[\w-]{11}$/.test(s)) return s;
+        try {
+          const u = new URL(s);
+          if (u.hostname === "youtu.be")
+            return u.pathname.slice(1).split("/")[0];
+          if (u.hostname.endsWith("youtube.com")) {
+            if (u.pathname === "/watch") return u.searchParams.get("v");
+            const p = u.pathname.split("/"),
+              i = p.findIndex((x) => x === "embed" || x === "shorts");
+            return i >= 0 ? p[i + 1] : null;
+          }
+        } catch (e) {}
+        return null;
+      }
+      function num(id, blank) {
+        const s = $(id).value.trim();
+        if (s === "" && blank !== undefined) return blank;
+        const v = Number(s);
+        return Number.isFinite(v) ? v : NaN;
+      }
+      function draft() {
+        return {
+          start: num("start", 0),
+          end: num("end", duration || 1),
+          fadein: num("fadein", 0),
+          fadeout: num("fadeout", 0),
+          volume: num("volume", 100),
+        };
+      }
+      function config() {
+        const videoId = extract($("video").value),
+          start = num("start"),
+          end = num("end", duration || NaN),
+          fadein = num("fadein", 0),
+          fadeout = num("fadeout", 0),
+          volume = num("volume", 100),
+          loop = $("loop").checked,
+          autoplay = $("autoplay").checked;
+        if (!videoId) throw Error("Enter a valid YouTube video ID or URL.");
+        if (
+          ![start, end, fadein, fadeout, volume].every(Number.isFinite) ||
+          start < 0 ||
+          end <= start ||
+          fadein < 0 ||
+          fadeout < 0 ||
+          volume < 0 ||
+          volume > 100
+        )
+          throw Error(
+            "Enter valid nonnegative values; end must exceed start and volume must be 0–100.",
+          );
+        if (duration && end > duration)
+          throw Error(`End must be at most ${duration.toFixed(3)} seconds.`);
+        if (fadein + fadeout > end - start)
+          throw Error("Fade-in and fade-out cannot overlap.");
+        return { videoId, start, end, fadein, fadeout, volume, loop, autoplay };
+      }
+      function setInput(id, v) {
+        $(id).value = String(Math.round(v * 1000) / 1000);
+      }
+      function render() {
+        const c = draft(),
+          d = duration || Math.max(c.end, c.start + 1, 1),
+          start = clamp(Number.isFinite(c.start) ? c.start : 0, 0, d),
+          end = clamp(
+            Number.isFinite(c.end) ? c.end : start + 0.001,
+            start + 0.001,
+            d,
+          ),
+          span = Math.max(end - start, 0.001),
+          fadein = Number.isFinite(c.fadein) ? Math.max(0, c.fadein) : 0,
+          fadeout = Number.isFinite(c.fadeout) ? Math.max(0, c.fadeout) : 0,
+          volume = Number.isFinite(c.volume) ? clamp(c.volume, 0, 100) : 100,
+          ei = clamp((fadein / span) * 100, 0, 100),
+          eo = clamp(100 - (fadeout / span) * 100, 0, 100),
+          envelopeHeight = $("envelope").clientHeight,
+          volumeY = clamp(
+            (1 - volume / 100) * envelopeHeight,
+            14,
+            envelopeHeight - 14,
+          );
+        $("startHandle").style.left = `${(start / d) * 100}%`;
+        $("endHandle").style.left = `${(end / d) * 100}%`;
+        $("selected").style.left = `${(start / d) * 100}%`;
+        $("selected").style.width =
+          `${Math.max(0, ((end - start) / d) * 100)}%`;
+        $("envelopeLine").setAttribute(
+          "points",
+          `0,100 ${ei},${100 - volume} ${eo},${100 - volume} 100,100`,
+        );
+        $("fadeinHandle").style.left = `${ei}%`;
+        $("fadeoutHandle").style.left = `${eo}%`;
+        $("volumeHandle").style.left = `${(ei + eo) / 2}%`;
+        $("volumeHandle").style.top = `${volumeY}px`;
+      }
+      function stopTimer() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }
+      function setVolume(v) {
+        v = Math.round(clamp(v, 0, 100));
+        if (v !== lastVolume) {
+          player.setVolume(v);
+          lastVolume = v;
+        }
+      }
+      function monitor(c, t) {
+        stopTimer();
+        const tick = () => {
+          if (t !== token) return;
+          const now = player.getCurrentTime();
+          if (now < c.start - 0.25) {
+            player.seekTo(c.start, true);
+            return;
+          }
+          if (now >= c.end) {
+            setVolume(0);
+            stopTimer();
+            if (c.loop) {
+              player.seekTo(c.start, true);
+              setVolume(c.volume);
+              player.playVideo();
+              monitor(c, t);
+            } else {
+              player.pauseVideo();
+              status(`Completed at ${now.toFixed(3)}s.`);
+            }
+            return;
+          }
+          const a = c.fadein ? clamp((now - c.start) / c.fadein, 0, 1) : 1,
+            b = c.fadeout ? clamp((c.end - now) / c.fadeout, 0, 1) : 1;
+          setVolume(c.volume * Math.min(a, b));
+        };
+        tick();
+        timer = setInterval(tick, 50);
+      }
+      function play(replay) {
+        if (!apiReady || !player) return status("YouTube player is not ready.");
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        token++;
+        stopTimer();
+        const now = player.getCurrentTime();
+        if (
+          replay ||
+          player.getPlayerState() === YT.PlayerState.ENDED ||
+          now < c.start ||
+          now >= c.end
+        )
+          player.seekTo(c.start, true);
+        setVolume(c.volume * (c.fadein ? 0 : 1));
+        player.playVideo();
+        status(`Playing ${c.start.toFixed(3)}–${c.end.toFixed(3)}s.`);
+        monitor(c, token);
+      }
+      function onYouTubeIframeAPIReady() {
+        apiReady = true;
+        player = new YT.Player("player", {
+          videoId: "5d12mfIvBGw",
+          playerVars: { playsinline: 1 },
+          events: {
+            onReady: onReady,
+            onStateChange: onState,
+            onError: (e) => {
+              stopTimer();
+              status(`YouTube player error code: ${e.data}`);
+            },
+          },
+        });
+      }
+      function onReady(e) {
+        duration = e.target.getDuration();
+        if ($("end").value.trim() === "") setInput("end", duration);
+        $("durationLabel").textContent = `${duration.toFixed(3)} seconds`;
+        render();
+        status(
+          `Ready. Duration: ${duration.toFixed(3)}s. Playback requires Play.`,
+        );
+        if ($("autoplay").checked) play(false);
+      }
+      function onState(e) {
+        if (
+          e.data === YT.PlayerState.PAUSED ||
+          e.data === YT.PlayerState.BUFFERING
+        )
+          stopTimer();
+        if (e.data === YT.PlayerState.PLAYING && !timer) {
+          try {
+            monitor(config(), token);
+          } catch (x) {
+            status(x.message);
+          }
+        }
+        if (e.data === YT.PlayerState.ENDED) {
+          stopTimer();
+          if (!$("loop").checked) status("YouTube reported natural end.");
+        }
+      }
+      function beginDrag(kind, id, event) {
+        event.preventDefault();
+        const move = (e) => {
+          const box = $(
+              kind === "video" ? "timeline" : "envelope",
+            ).getBoundingClientRect(),
+            x = clamp((e.clientX - box.left) / box.width, 0, 1),
+            y = clamp((e.clientY - box.top) / box.height, 0, 1),
+            c = draft();
+          if (kind === "video") {
+            const d = duration || Math.max(c.end, c.start + 1, 1),
+              v = x * d,
+              minGap = Math.min(0.001, d / 100000);
+            setInput(
+              id === "start" ? "start" : "end",
+              id === "start"
+                ? clamp(v, 0, c.end - minGap)
+                : clamp(v, c.start + minGap, d),
+            );
+          } else {
+            const span = Math.max(c.end - c.start, 0),
+              fadeRoom = Math.max(0, span);
+            if (id === "in")
+              setInput(
+                "fadein",
+                clamp(x * fadeRoom, 0, Math.max(0, fadeRoom - c.fadeout)),
+              );
+            else if (id === "out")
+              setInput(
+                "fadeout",
+                clamp((1 - x) * fadeRoom, 0, Math.max(0, fadeRoom - c.fadein)),
+              );
+            else setInput("volume", Math.round((1 - y) * 100));
+          }
+          render();
+        };
+        const up = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+          try {
+            config();
+            status("Configuration ready.");
+          } catch (e) {
+            status(e.message);
+          }
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      }
+      [
+        ["startHandle", "video", "start"],
+        ["endHandle", "video", "end"],
+        ["fadeinHandle", "audio", "in"],
+        ["fadeoutHandle", "audio", "out"],
+        ["volumeHandle", "audio", "volume"],
+      ].forEach(([id, k, x]) =>
+        $(id).addEventListener("pointerdown", (e) => beginDrag(k, x, e)),
+      );
+      ["start", "end", "fadein", "fadeout", "volume"].forEach((id) =>
+        $(id).addEventListener("input", render),
+      );
+      ["start", "end", "fadein", "fadeout", "volume"].forEach((id) =>
+        $(id).addEventListener("change", () => {
+          token++;
+          stopTimer();
+          if (player) player.pauseVideo();
+          render();
+          try {
+            config();
+            status("Configuration ready.");
+          } catch (e) {
+            status(e.message);
+          }
+        }),
+      );
+      $("play").onclick = () => play(false);
+      $("replay").onclick = () => play(true);
+      $("pause").onclick = () => {
+        token++;
+        stopTimer();
+        if (player) player.pauseVideo();
+      };
+      $("video").onchange = () => {
+        const id = extract($("video").value);
+        if (id && player) {
+          token++;
+          stopTimer();
+          duration = 0;
+          player.loadVideoById(id);
+        }
+      };
+      setTimeout(() => {
+        if (!apiReady)
+          status(
+            "YouTube API did not load. Check the internet connection, browser extensions, or reload the localhost page.",
+          );
+      }, 10000);
+    </script>
+  </body>
+</html>

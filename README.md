@@ -13,12 +13,13 @@ The project is intentionally local-first. The application files can be shared as
 - The runtime is a single `index.html` file with inline CSS and vanilla JavaScript.
 - It uses the official YouTube IFrame Player API.
 - The application monitors the video's actual `getCurrentTime()` position with a 50 ms timer.
-- Fade volume is calculated from video position rather than wall-clock time.
+- Fade volume is calculated from video position rather than wall-clock time, using fade-in, fade-out, and normal-volume settings.
 - Playback stops at the configured endpoint by pausing the player and setting volume to zero.
-- Replay is explicit; looping is not currently implemented.
+- Replay is explicit; looping is opt-in.
+- The UI includes a dual-handle segment timeline and a draggable audio envelope.
 - No backend, database, build tooling, API key, video download, or third-party runtime dependency is used.
 
-## Current status: Phase 2 implementation
+## Current status: Phase 2 complete
 
 Implemented controls:
 
@@ -32,10 +33,13 @@ Implemented controls:
 - Numeric and draggable fade-in/fade-out controls
 - Draggable plateau-volume control
 - Basic validation and status/error reporting
+- Light and dark themes, defaulting to dark mode, with saved preference
 
-The acceptance video used so far is:
+The current acceptance video is:
 
-`https://youtu.be/GHDVErAq19A?is=GpcHMaD5QDOoq8iX`
+`https://www.youtube.com/watch?v=5d12mfIvBGw`
+
+The earlier test video became unavailable for embedded playback and returned YouTube error 150. Error 150 indicates that the video owner or YouTube policy does not allow embedding; it is not an application rate-limit error.
 
 ### Important playback limitation
 
@@ -76,9 +80,10 @@ Confirmed manually:
 - `file://` launch: YouTube Error 153.
 - Localhost HTTP launch: embed loaded and playback worked.
 
-The Phase 2 behavior is implemented but still requires manual acceptance testing across browsers:
+Phase 2 behavior is implemented and has been manually exercised during development. Broader browser acceptance testing remains useful for:
 
 - Start and end enforcement
+- Default start is `0` seconds; a blank end resolves to the video's duration after metadata loads.
 - Fade-out timing
 - Pause and resume
 - Buffering
@@ -89,10 +94,21 @@ The Phase 2 behavior is implemented but still requires manual acceptance testing
 - Timeline and envelope drag/field synchronization
 - Overlapping fades and zero-duration fades
 - Looping and blocked autoplay feedback
+- Light/dark theme switching
 
 Timing and volume updates are best effort. The player does not claim frame-accurate stopping or frame-synchronous volume changes.
 
+## Phase 2 design decisions
+
+- The end field starts blank and is populated with the loaded video's duration once metadata is available.
+- Fades are rejected when their combined duration exceeds the segment length.
+- Timeline and envelope dragging remains visually responsive during intermediate edits; strict validation occurs before playback and after committed field edits.
+- Fade handles are bottom-anchored directional triangles. Their ranges prevent overlap.
+- The volume handle is a vertically draggable speaker icon constrained to the envelope's 0–100% range.
+- Configuration changes stop active playback so the next Play action uses the new validated configuration.
+- A small playback token and one interval prevent stale timer callbacks from controlling a replaced or completed playback run.
+
 ## Project boundaries
 
-The current work stops at Phase 2. Later phases may add URL configuration, JSON import/export, and configured HTML export. Those features are not implemented yet.
+The current work stops at Phase 2. Phase 3 will add URL configuration, JSON import/export, and configured HTML export. Those features are not implemented yet. See [YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md](YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md) before continuing.
 
