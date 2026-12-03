@@ -169,7 +169,7 @@
       >Video URL or ID
       <input
         id="video"
-        value="5d12mfIvBGw"
+        value=""
         style="width: 100%"
         autocomplete="off"
     /></label>
@@ -226,7 +226,11 @@
         />%</label
       >
       <div id="envelope" class="envelope" aria-label="Audio envelope graph">
-        <svg aria-hidden="true">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
           <polyline
             id="envelopeLine"
             fill="none"
@@ -258,12 +262,12 @@
     ><button id="replay" type="button">Replay</button>
     <p id="status" role="status">Loading YouTube API…</p>
     <div id="player"></div>
-    <script src="https://www.youtube.com/iframe_api"></script>
     <script>
       let player,
         apiReady = false,
         duration = 0,
         timer,
+        metadataTimer,
         token = 0,
         lastVolume = null,
         drag = null;
@@ -339,6 +343,37 @@
       }
       function setInput(id, v) {
         $(id).value = String(Math.round(v * 1000) / 1000);
+      }
+      function stopMetadataTimer() {
+        if (metadataTimer) {
+          clearInterval(metadataTimer);
+          metadataTimer = null;
+        }
+      }
+      function applyDuration(nextDuration) {
+        if (!Number.isFinite(nextDuration) || nextDuration <= 0) return false;
+        duration = nextDuration;
+        const start = num("start", 0);
+        if (!Number.isFinite(start) || start >= duration) setInput("start", 0);
+        if ($("end").value.trim() === "") setInput("end", duration);
+        $("durationLabel").textContent = `${duration.toFixed(3)} seconds`;
+        render();
+        return true;
+      }
+      function waitForDuration() {
+        stopMetadataTimer();
+        const startedAt = Date.now();
+        metadataTimer = setInterval(() => {
+          if (applyDuration(player.getDuration())) {
+            stopMetadataTimer();
+            status(
+              `Video loaded. Duration: ${duration.toFixed(3)}s. Playback requires Play.`,
+            );
+          } else if (Date.now() - startedAt > 10000) {
+            stopMetadataTimer();
+            status("Video duration is not available yet. Try again shortly.");
+          }
+        }, 100);
       }
       function render() {
         const c = draft(),
@@ -441,10 +476,9 @@
         status(`Playing ${c.start.toFixed(3)}–${c.end.toFixed(3)}s.`);
         monitor(c, token);
       }
-      function onYouTubeIframeAPIReady() {
-        apiReady = true;
+      function createPlayer(videoId) {
         player = new YT.Player("player", {
-          videoId: "5d12mfIvBGw",
+          videoId,
           playerVars: {
             playsinline: 1,
             origin: window.location.origin,
@@ -453,16 +487,22 @@
             onReady: onReady,
             onStateChange: onState,
             onError: (e) => {
+              stopMetadataTimer();
               stopTimer();
               status(`YouTube player error code: ${e.data}`);
             },
           },
         });
       }
+      function onYouTubeIframeAPIReady() {
+        apiReady = true;
+        const id = extract($("video").value);
+        if (id) createPlayer(id);
+        else status("Enter a YouTube video URL or ID to begin.");
+      }
+      window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
       function onReady(e) {
-        duration = e.target.getDuration();
-        if ($("end").value.trim() === "") setInput("end", duration);
-        $("durationLabel").textContent = `${duration.toFixed(3)} seconds`;
+        applyDuration(e.target.getDuration());
         render();
         status(
           `Ready. Duration: ${duration.toFixed(3)}s. Playback requires Play.`,
@@ -571,13 +611,29 @@
       };
       $("video").onchange = () => {
         const id = extract($("video").value);
-        if (id && player) {
+        if (!id) {
+          status("Enter a valid YouTube video URL or ID.");
+          return;
+        }
+        if (apiReady && !player) {
+          createPlayer(id);
+          return;
+        }
+        if (player) {
           token++;
           stopTimer();
           duration = 0;
+          $("end").value = "";
+          $("durationLabel").textContent = "loading duration…";
+          render();
           player.loadVideoById(id);
+          waitForDuration();
         }
       };
+      const youtubeApiScript = document.createElement("script");
+      youtubeApiScript.src = "https://www.youtube.com/iframe_api";
+      youtubeApiScript.async = true;
+      document.head.appendChild(youtubeApiScript);
       setTimeout(() => {
         if (!apiReady)
           status(

@@ -26,8 +26,12 @@ Phase 2 is complete in `index.html`:
 - Play, Pause, Replay, loop, and autoplay controls
 - light/dark theme toggle, dark by default, persisted locally
 - status and YouTube error reporting
+- empty initial video field; the player is created only after a valid ID/URL is entered
+- dynamic API bootstrap with `onYouTubeIframeAPIReady` registered before the API script loads
+- YouTube `origin` set from `window.location.origin`; use `http://localhost:8080`, not `http://127.0.0.1:8080`, in the browser
+- video replacement waits for fresh duration metadata and repairs out-of-range Start/End values
 
-The current default acceptance video is `5d12mfIvBGw`. The former video `GHDVErAq19A` returned error 150 because embedded playback was disallowed. Direct `file://` playback returned error 153; localhost playback worked.
+The recommended acceptance video is `5d12mfIvBGw`; no video is loaded by default. The former video `GHDVErAq19A` returned error 150 because embedded playback was disallowed on the tested origin. Direct `file://` playback returned error 153; localhost playback worked.
 
 Do not regress the current formatting: `index.html` is intentionally human-readable with normal whitespace and indentation.
 

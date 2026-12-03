@@ -26,7 +26,7 @@ Implemented controls:
 - YouTube URL or 11-character video ID
 - Segment start time
 - Segment end time
-- Fade-out duration
+- Fade-in and fade-out durations
 - Play and Replay
 - Pause, loop, and optional autoplay
 - Shared dual-handle video timeline
@@ -34,6 +34,7 @@ Implemented controls:
 - Draggable plateau-volume control
 - Basic validation and status/error reporting
 - Light and dark themes, defaulting to dark mode, with saved preference
+- Empty initial video state; the player is created after a valid video is entered
 
 The current acceptance video is:
 
@@ -107,6 +108,8 @@ Timing and volume updates are best effort. The player does not claim frame-accur
 - The volume handle is a vertically draggable speaker icon constrained to the envelope's 0–100% range.
 - Configuration changes stop active playback so the next Play action uses the new validated configuration.
 - A small playback token and one interval prevent stale timer callbacks from controlling a replaced or completed playback run.
+- YouTube receives `window.location.origin`; for the tested setup, the server binds to `127.0.0.1` but the page must be opened at `http://localhost:8080/index.html`.
+- Replacing the video waits for fresh duration metadata and resets out-of-range segment values before redrawing the timeline.
 
 ## Project boundaries
 

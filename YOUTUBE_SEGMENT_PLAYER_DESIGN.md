@@ -28,6 +28,8 @@ The current known-good acceptance video is `5d12mfIvBGw`. Video `GHDVErAq19A` pr
 2. **Configuration and validation** — extraction of YouTube IDs, numeric parsing, draft values for intermediate edits, and strict playback validation.
 3. **Playback controller** — YouTube event handlers, a single 50 ms monitor, volume calculation, endpoint completion, replay, loop, and stale-run protection.
 
+The YouTube API script is loaded dynamically after the page registers `onYouTubeIframeAPIReady`. A player is not constructed until a valid video ID exists. This supports an empty initial form without treating the absence of a video as an API failure. The player configuration passes `origin: window.location.origin`; the tested working browser origin is `http://localhost:8080`.
+
 There are no separate playback implementations for the fields, timeline, URL/ID input, or envelope. All current controls read and write the same DOM-backed configuration values, and playback obtains a validated snapshot at Play time.
 
 ```mermaid
@@ -61,7 +63,7 @@ The current fields are:
 
 | Field | Meaning | Default |
 | --- | --- | --- |
-| video | YouTube ID or watch/short/embed URL | `5d12mfIvBGw` |
+| video | YouTube ID or watch/short/embed URL | unset |
 | start | Absolute start position in seconds | `0` |
 | end | Absolute end position in seconds | video duration after metadata loads |
 | fadein | Fade-in duration in seconds | `0` |
@@ -89,6 +91,8 @@ volume   = round(normal_volume * min(in_gain, out_gain))
 Volume writes are skipped when the rounded value has not changed. At or beyond the endpoint, the player is muted and paused. Looping explicitly seeks back to `start`, restores the starting envelope volume, and starts a new monitor cycle. Otherwise the player enters a completed state.
 
 Pause, buffering, completion, errors, and video replacement stop the interval. The token prevents an older callback from affecting a newer playback run.
+
+When a video is replaced, the old duration is cleared, End is reset to an omitted draft, and fresh metadata is polled until available. An out-of-range Start is reset to zero; then End and the timeline are redrawn against the new duration.
 
 ## Interactive controls
 
