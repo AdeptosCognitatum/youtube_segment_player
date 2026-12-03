@@ -49,7 +49,7 @@ Opening the same application through a loopback HTTP server worked:
 
 `http://localhost:8080/index.html`
 
-The local server must bind exclusively to `127.0.0.1`. The application does not require LAN access or LAN discovery.
+The local server must bind exclusively to `127.0.0.1`, but the browser must open the page using the hostname `localhost`. The player passes `window.location.origin` to YouTube, and the tested working origin is `http://localhost:8080`. Do not substitute `http://127.0.0.1:8080` for the browser URL during playback tests. The application does not require LAN access or LAN discovery.
 
 ## Running locally
 
@@ -61,7 +61,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 Then open:
 
-<http://127.0.0.1:8080/index.html>
+<http://localhost:8080/index.html>
 
 Stop the server with `Ctrl-C`.
 

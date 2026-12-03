@@ -6,7 +6,7 @@ The player is a local-first browser application for playing a bounded portion of
 
 The runtime is intentionally one `index.html` with inline CSS and vanilla JavaScript. There is no build step, backend, database, API key, or application runtime dependency beyond the YouTube IFrame Player API loaded from YouTube.
 
-The page must be served from loopback HTTP for reliable embedding. Direct `file://` loading produced YouTube error 153 because the request lacked an acceptable HTTP referrer/client identity. Development and sharing instructions therefore use a server bound specifically to `127.0.0.1`; wildcard/LAN binds are not required.
+The page must be served from loopback HTTP for reliable embedding. Direct `file://` loading produced YouTube error 153 because the request lacked an acceptable HTTP referrer/client identity. Development instructions bind the server specifically to `127.0.0.1`, but the browser must open `http://localhost:8080/index.html`; this hostname is part of the working YouTube origin configuration. Do not substitute `127.0.0.1` in the browser URL during playback tests. Wildcard/LAN binds are not required.
 
 ## External seam: YouTube IFrame Player API
 

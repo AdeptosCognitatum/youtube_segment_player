@@ -12,7 +12,7 @@ Build a local-first, portable, single-file browser application for playing a sel
 - Use the official [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) and [player parameters](https://developers.google.com/youtube/player_parameters).
 - All application logic runs in the browser. Internet access remains necessary for YouTube's API and video stream. Preserve native player controls, branding, and embedding restrictions; do not bypass security or autoplay policies.
 - **First experiment:** open the HTML directly via `file://` and attempt playback of a known embeddable video. Record browser, outcome and error codes (especially Error 153, missing referrer/client identification). Direct double-click execution is a desired distribution property, not a guaranteed capability.
-- Compare against local HTTP: `python3 -m http.server 8080`, then open `http://localhost:8080/index.html`. No public hosting is required for this fallback. If direct file playback fails, report it to the user before proceeding; do not silently redefine the attachment portability requirement. Public static hosting is optional, not required.
+- Compare against local HTTP: `python3 -m http.server 8080 --bind 127.0.0.1`, then open exactly `http://localhost:8080/index.html`. The server binds to loopback, while the browser hostname must be `localhost` because the working YouTube origin is passed to the player. No public hosting is required for this fallback. If direct file playback fails, report it to the user before proceeding; do not silently redefine the attachment portability requirement. Public static hosting is optional, not required.
 
 ## Canonical configuration
 

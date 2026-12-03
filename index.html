@@ -445,7 +445,10 @@
         apiReady = true;
         player = new YT.Player("player", {
           videoId: "5d12mfIvBGw",
-          playerVars: { playsinline: 1 },
+          playerVars: {
+            playsinline: 1,
+            origin: window.location.origin,
+          },
           events: {
             onReady: onReady,
             onStateChange: onState,

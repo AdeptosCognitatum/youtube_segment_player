@@ -16,7 +16,7 @@ Read these files before changing code:
 Phase 2 is complete in `index.html`:
 
 - YouTube IFrame Player API integration
-- loopback HTTP requirement (`127.0.0.1`, not a wildcard/LAN bind)
+- loopback HTTP requirement: bind the server to `127.0.0.1`, then open `http://localhost:8080/index.html`; do not use `127.0.0.1` as the browser hostname
 - URL or ID input
 - start/end fields and shared dual-handle video timeline
 - fade-in, fade-out, and volume fields
@@ -94,6 +94,8 @@ Distinguish actual browser tests from proposed tests. Test with the known-good v
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
+
+Open the page specifically at `http://localhost:8080/index.html`. The exact `localhost` origin is passed to YouTube and was required for the tested video to avoid Error 150.
 
 Before handoff, run JavaScript syntax validation and `git diff --check`, then report what was and was not manually verified. Do not proceed beyond Phase 3 without explicit user approval.
 
