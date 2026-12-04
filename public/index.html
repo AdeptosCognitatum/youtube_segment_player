@@ -65,6 +65,11 @@
         background: var(--control-background);
         border: 1px solid var(--control-border);
       }
+      button:active {
+        color: var(--page-background);
+        background: var(--accent);
+        border-color: var(--accent);
+      }
       .control {
         margin: 1rem 0;
       }
@@ -107,6 +112,10 @@
       .configuration-label {
         position: relative;
       }
+      .configuration-help {
+        position: relative;
+        display: inline-block;
+      }
       .info-button {
         width: 1.25rem;
         height: 1.25rem;
@@ -133,17 +142,31 @@
         opacity: 0;
         transition: opacity 120ms ease;
       }
-      .configuration-label:hover .info-hint,
-      .configuration-label:focus-within .info-hint,
-      .configuration-label.open .info-hint {
+      .configuration-help:hover .info-hint,
+      .configuration-help:focus-within .info-hint,
+      .configuration-help.open .info-hint {
         visibility: visible;
         opacity: 1;
       }
       .copy-icon {
         width: 1rem;
         height: 1rem;
-        margin-right: 0.35rem;
         vertical-align: -0.15rem;
+      }
+      .configuration-url-row {
+        display: flex;
+        align-items: end;
+        gap: 0.5rem;
+      }
+      .configuration-url-row .configuration-label {
+        flex: 1;
+        min-width: 0;
+      }
+      .icon-button {
+        width: 2.5rem;
+        height: 2.5rem;
+        flex: 0 0 auto;
+        padding: 0.4rem;
       }
       .playback-scrubber {
         position: relative;
@@ -360,23 +383,40 @@
       </div>
       <div class="axis"><span>segment start</span><span>segment end</span></div>
     </section>
-    <div
-      id="playbackScrubber"
-      class="playback-scrubber"
-      role="slider"
-      aria-label="Playback position within configured segment"
-      aria-valuemin="0"
-      aria-valuemax="0"
-      aria-valuenow="0"
-      tabindex="0"
-    >
-      <div id="playbackPlayhead" class="playback-playhead"></div>
-    </div>
-    <div class="axis">
-      <span id="playbackStartLabel">segment start</span>
-      <span id="playbackPositionLabel">00:00:00</span>
-      <span id="playbackEndLabel">segment end</span>
-    </div>
+    <section class="panel control">
+      <div class="configuration-url-row">
+        <label class="configuration-label"
+          >Configuration URL
+          <span class="configuration-help">
+            <button
+              id="configurationHelp"
+              class="info-button"
+              type="button"
+              aria-label="Configuration URL help"
+              aria-expanded="false"
+              aria-describedby="configurationHelpText"
+            >i</button>
+            <span id="configurationHelpText" class="info-hint" role="tooltip"
+              >Your configuration is encoded in this URL. Save the URL and use it
+              later to reuse the same configuration.</span
+            >
+          </span>
+          <input id="configuredUrl" type="text" readonly />
+        </label>
+        <button
+          id="copyConfiguredUrl"
+          class="icon-button"
+          type="button"
+          aria-label="Copy Configuration URL"
+          title="Copy Configuration URL"
+        >
+          <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </button>
+      </div>
+    </section>
     </div>
     <aside class="player-column">
       <p id="status" role="status">Loading YouTube API…</p>
@@ -387,29 +427,23 @@
         ><button id="play" type="button">Play</button
         ><button id="pause" type="button">Pause</button
         ><button id="replay" type="button">Replay</button>
-        <label class="configuration-label"
-          >Configuration URL
-          <button
-            id="configurationHelp"
-            class="info-button"
-            type="button"
-            aria-label="Configuration URL help"
-            aria-expanded="false"
-            aria-describedby="configurationHelpText"
-          >i</button>
-          <span id="configurationHelpText" class="info-hint" role="tooltip"
-            >Your configuration is encoded in this URL. Save the URL and use it
-            later to reuse the same configuration.</span
-          >
-          <input id="configuredUrl" type="text" readonly />
-        </label>
-        <button id="copyConfiguredUrl" type="button">
-          <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
-            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" />
-          </svg>
-          Copy Configuration URL
-        </button>
+        <div
+          id="playbackScrubber"
+          class="playback-scrubber"
+          role="slider"
+          aria-label="Playback position within configured segment"
+          aria-valuemin="0"
+          aria-valuemax="0"
+          aria-valuenow="0"
+          tabindex="0"
+        >
+          <div id="playbackPlayhead" class="playback-playhead"></div>
+        </div>
+        <div class="axis">
+          <span id="playbackStartLabel">segment start</span>
+          <span id="playbackPositionLabel">00:00:00</span>
+          <span id="playbackEndLabel">segment end</span>
+        </div>
       </section>
     </aside>
     </main>
