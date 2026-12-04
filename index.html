@@ -74,6 +74,10 @@
         white-space: pre-wrap;
         min-height: 2.5rem;
       }
+      #configuredUrl {
+        width: 100%;
+        max-width: none;
+      }
       .track {
         position: relative;
         height: 28px;
@@ -260,6 +264,15 @@
     ><button id="play" type="button">Play</button
     ><button id="pause" type="button">Pause</button
     ><button id="replay" type="button">Replay</button>
+    <section class="control">
+      <label
+        >Configured URL
+        <input id="configuredUrl" type="text" readonly />
+      </label>
+      <button id="copyConfiguredUrl" type="button">
+        Copy Configured URL
+      </button>
+    </section>
     <p id="status" role="status">Loading YouTube API…</p>
     <div id="player"></div>
     <script>
@@ -340,6 +353,54 @@
         if (fadein + fadeout > end - start)
           throw Error("Fade-in and fade-out cannot overlap.");
         return { videoId, start, end, fadein, fadeout, volume, loop, autoplay };
+      }
+      function applyUrlConfiguration() {
+        const params = new URL(window.location.href).searchParams;
+        if (params.has("v")) $("video").value = params.get("v") || "";
+        ["start", "end", "fadein", "fadeout", "volume"].forEach((id) => {
+          if (params.has(id)) $(id).value = params.get(id);
+        });
+        ["loop", "autoplay"].forEach((id) => {
+          if (params.has(id)) $(id).checked = params.get(id) === "1";
+        });
+      }
+      function configuredUrl() {
+        const c = config();
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.searchParams.set("v", c.videoId);
+        url.searchParams.set("start", c.start);
+        url.searchParams.set("end", c.end);
+        url.searchParams.set("fadein", c.fadein);
+        url.searchParams.set("fadeout", c.fadeout);
+        url.searchParams.set("volume", c.volume);
+        url.searchParams.set("loop", c.loop ? "1" : "0");
+        url.searchParams.set("autoplay", c.autoplay ? "1" : "0");
+        return url.href;
+      }
+      function updateConfiguredUrl() {
+        try {
+          $("configuredUrl").value = configuredUrl();
+        } catch (e) {
+          $("configuredUrl").value = "Configuration is not valid yet.";
+        }
+      }
+      async function copyConfiguredUrl() {
+        let url;
+        try {
+          url = configuredUrl();
+        } catch (e) {
+          return status(e.message);
+        }
+        $("configuredUrl").value = url;
+        try {
+          await navigator.clipboard.writeText(url);
+          status("Configured URL copied.");
+        } catch (e) {
+          $("configuredUrl").focus();
+          $("configuredUrl").select();
+          status("Clipboard access failed. The configured URL is selected for copying.");
+        }
       }
       function setInput(id, v) {
         $(id).value = String(Math.round(v * 1000) / 1000);
@@ -580,6 +641,7 @@
           window.removeEventListener("pointerup", up);
           try {
             config();
+            updateConfiguredUrl();
             status("Configuration ready.");
           } catch (e) {
             status(e.message);
@@ -616,6 +678,7 @@
       );
       $("play").onclick = () => play(false);
       $("replay").onclick = () => play(true);
+      $("copyConfiguredUrl").onclick = copyConfiguredUrl;
       $("pause").onclick = () => {
         token++;
         stopTimer();
@@ -629,6 +692,7 @@
         }
         if (apiReady && !player) {
           createPlayer(id);
+          updateConfiguredUrl();
           return;
         }
         if (player) {
@@ -641,7 +705,13 @@
           player.loadVideoById(id);
           waitForDuration();
         }
+        updateConfiguredUrl();
       };
+      ["loop", "autoplay"].forEach((id) =>
+        $(id).addEventListener("change", updateConfiguredUrl),
+      );
+      applyUrlConfiguration();
+      updateConfiguredUrl();
       const youtubeApiScript = document.createElement("script");
       youtubeApiScript.src = "https://www.youtube.com/iframe_api";
       youtubeApiScript.async = true;

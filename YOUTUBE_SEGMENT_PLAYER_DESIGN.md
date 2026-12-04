@@ -122,11 +122,12 @@ Only YouTube and the local loopback server are in scope. Do not introduce LAN di
 
 ## Phase 3 seam
 
-Phase 3 should introduce one canonical configuration representation behind the existing validation seam, then adapt it to:
+The URL-configuration portion of Phase 3 is implemented through the existing validation seam. URL parameters are applied on page load, and the Configured URL control serializes the effective current settings. Clipboard failure falls back to selecting the URL for manual copying.
 
-- URL query parameters;
+The remaining Phase 3 work should introduce one canonical configuration representation behind the existing validation seam, then adapt it to:
+
 - JSON import/export;
 - configured HTML export.
 
-Those adapters must not create parallel playback logic. Exported settings must be the effective validated settings, not stale query values. Defaults, embedded configuration, and explicit URL parameters should follow the precedence specified in the project handoff.
+The URL adapter must not create parallel playback logic, and future adapters must follow the same rule. Exported settings must be the effective validated settings, not stale query values. Defaults, embedded configuration, and explicit URL parameters should follow the precedence specified in the project handoff.
 

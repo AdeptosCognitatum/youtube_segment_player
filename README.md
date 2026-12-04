@@ -19,7 +19,7 @@ The project is intentionally local-first. The application files can be shared as
 - The UI includes a dual-handle segment timeline and a draggable audio envelope.
 - No backend, database, build tooling, API key, video download, or third-party runtime dependency is used.
 
-## Current status: Phase 2 complete
+## Current status: Phase 3 URL configuration implemented
 
 Implemented controls:
 
@@ -35,6 +35,10 @@ Implemented controls:
 - Basic validation and status/error reporting
 - Light and dark themes, defaulting to dark mode, with saved preference
 - Empty initial video state; the player is created after a valid video is entered
+- URL query-parameter configuration for video, segment, fades, volume, loop, and autoplay
+- Configured URL display and copy, with selectable-text fallback when clipboard access fails
+
+JSON import/export and configured standalone HTML export remain to be implemented.
 
 The current acceptance video is:
 
@@ -113,5 +117,5 @@ Timing and volume updates are best effort. The player does not claim frame-accur
 
 ## Project boundaries
 
-The current work stops at Phase 2. Phase 3 will add URL configuration, JSON import/export, and configured HTML export. Those features are not implemented yet. See [YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md](YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md) before continuing.
+The current work includes the URL-configuration portion of Phase 3. JSON import/export and configured HTML export remain pending. See [YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md](YOUTUBE_SEGMENT_PLAYER_PHASE3_HANDOFF.md) before continuing.
 
