@@ -423,6 +423,15 @@
           lastVolume = v;
         }
       }
+      function restartLoop(c) {
+        token++;
+        stopTimer();
+        player.seekTo(c.start, true);
+        setVolume(c.volume * (c.fadein ? 0 : 1));
+        player.playVideo();
+        status(`Looping ${c.start.toFixed(3)}–${c.end.toFixed(3)}s.`);
+        monitor(c, token);
+      }
       function monitor(c, t) {
         stopTimer();
         const tick = () => {
@@ -436,10 +445,7 @@
             setVolume(0);
             stopTimer();
             if (c.loop) {
-              player.seekTo(c.start, true);
-              setVolume(c.volume);
-              player.playVideo();
-              monitor(c, t);
+              restartLoop(c);
             } else {
               player.pauseVideo();
               status(`Completed at ${now.toFixed(3)}s.`);
@@ -524,7 +530,13 @@
         }
         if (e.data === YT.PlayerState.ENDED) {
           stopTimer();
-          if (!$("loop").checked) status("YouTube reported natural end.");
+          if ($("loop").checked) {
+            try {
+              restartLoop(config());
+            } catch (x) {
+              status(x.message);
+            }
+          } else status("YouTube reported natural end.");
         }
       }
       function beginDrag(kind, id, event) {
