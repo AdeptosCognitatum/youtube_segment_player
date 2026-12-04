@@ -145,6 +145,27 @@
         margin-right: 0.35rem;
         vertical-align: -0.15rem;
       }
+      .playback-scrubber {
+        position: relative;
+        height: 1.25rem;
+        margin: 1rem 0 0.35rem;
+        background: var(--track-background);
+        border-radius: 0.625rem;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .playback-playhead {
+        position: absolute;
+        top: -0.25rem;
+        width: 0.75rem;
+        height: 1.75rem;
+        margin-left: -0.375rem;
+        border: 2px solid var(--accent);
+        border-radius: 0.35rem;
+        background: #fff;
+        cursor: ew-resize;
+        touch-action: none;
+      }
       .track {
         position: relative;
         height: 28px;
@@ -259,11 +280,11 @@
     <section class="control">
       <label
         >Start
-        <input id="start" type="number" min="0" step="0.001" value="0" />
+        <input id="start" type="text" inputmode="numeric" value="00:00:00" />
         seconds</label
       ><label
         >End
-        <input id="end" type="number" min="0" step="0.001" />
+        <input id="end" type="text" inputmode="numeric" placeholder="HH:MM:SS" />
         seconds</label
       >
       <div
@@ -339,6 +360,23 @@
       </div>
       <div class="axis"><span>segment start</span><span>segment end</span></div>
     </section>
+    <div
+      id="playbackScrubber"
+      class="playback-scrubber"
+      role="slider"
+      aria-label="Playback position within configured segment"
+      aria-valuemin="0"
+      aria-valuemax="0"
+      aria-valuenow="0"
+      tabindex="0"
+    >
+      <div id="playbackPlayhead" class="playback-playhead"></div>
+    </div>
+    <div class="axis">
+      <span id="playbackStartLabel">segment start</span>
+      <span id="playbackPositionLabel">00:00:00</span>
+      <span id="playbackEndLabel">segment end</span>
+    </div>
     </div>
     <aside class="player-column">
       <p id="status" role="status">Loading YouTube API…</p>
@@ -417,10 +455,29 @@
         const v = Number(s);
         return Number.isFinite(v) ? v : NaN;
       }
+      function timeNum(id, blank) {
+        const s = $(id).value.trim();
+        if (s === "" && blank !== undefined) return blank;
+        if (!s) return NaN;
+        if (!s.includes(":")) return Number(s);
+        const parts = s.split(":");
+        if (parts.length !== 3 || parts.some((part) => part === "")) return NaN;
+        const [hours, minutes, seconds] = parts.map(Number);
+        if (
+          ![hours, minutes, seconds].every(Number.isFinite) ||
+          hours < 0 ||
+          minutes < 0 ||
+          minutes >= 60 ||
+          seconds < 0 ||
+          seconds >= 60
+        )
+          return NaN;
+        return hours * 3600 + minutes * 60 + seconds;
+      }
       function draft() {
         return {
-          start: num("start", 0),
-          end: num("end", duration || 1),
+          start: timeNum("start", 0),
+          end: timeNum("end", duration || 1),
           fadein: num("fadein", 0),
           fadeout: num("fadeout", 0),
           volume: num("volume", 100),
@@ -428,8 +485,8 @@
       }
       function config() {
         const videoId = extract($("video").value),
-          start = num("start"),
-          end = num("end", duration || NaN),
+          start = timeNum("start"),
+          end = timeNum("end", duration || NaN),
           fadein = num("fadein", 0),
           fadeout = num("fadeout", 0),
           volume = num("volume", 100),
@@ -459,6 +516,10 @@
         if (params.has("v")) $("video").value = params.get("v") || "";
         ["start", "end", "fadein", "fadeout", "volume"].forEach((id) => {
           if (params.has(id)) $(id).value = params.get(id);
+        });
+        ["start", "end"].forEach((id) => {
+          const value = timeNum(id);
+          if (Number.isFinite(value)) setInput(id, value);
         });
         ["loop", "autoplay"].forEach((id) => {
           if (params.has(id)) $(id).checked = params.get(id) === "1";
@@ -503,7 +564,59 @@
         }
       }
       function setInput(id, v) {
-        $(id).value = String(Math.round(v * 1000) / 1000);
+        if (id === "start" || id === "end") {
+          $(id).value = formatTime(v);
+        } else $(id).value = String(Math.round(v * 1000) / 1000);
+      }
+      function formatTime(v) {
+        const totalMilliseconds = Math.max(0, Math.round(v * 1000)),
+          hours = Math.floor(totalMilliseconds / 3600000),
+          minutes = Math.floor((totalMilliseconds % 3600000) / 60000),
+          seconds = Math.floor((totalMilliseconds % 60000) / 1000),
+          milliseconds = totalMilliseconds % 1000;
+        return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}${milliseconds ? `.${String(milliseconds).padStart(3, "0")}` : ""}`;
+      }
+      function updatePlaybackScrubber(time) {
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return;
+        }
+        const current = Number.isFinite(time)
+            ? time
+            : player
+              ? player.getCurrentTime()
+              : c.start,
+          progress = clamp((current - c.start) / (c.end - c.start), 0, 1);
+        $("playbackPlayhead").style.left = `${progress * 100}%`;
+        $("playbackScrubber").setAttribute("aria-valuemin", c.start);
+        $("playbackScrubber").setAttribute("aria-valuemax", c.end);
+        $("playbackScrubber").setAttribute("aria-valuenow", current);
+        $("playbackStartLabel").textContent = formatTime(c.start);
+        $("playbackPositionLabel").textContent = formatTime(current);
+        $("playbackEndLabel").textContent = formatTime(c.end);
+      }
+      function seekPlayback(event) {
+        if (!player) return;
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        const box = $("playbackScrubber").getBoundingClientRect(),
+          progress = clamp((event.clientX - box.left) / box.width, 0, 1),
+          time = c.start + progress * (c.end - c.start),
+          wasPlaying = player.getPlayerState() === YT.PlayerState.PLAYING;
+        token++;
+        stopTimer();
+        player.seekTo(time, true);
+        const inGain = c.fadein ? clamp((time - c.start) / c.fadein, 0, 1) : 1,
+          outGain = c.fadeout ? clamp((c.end - time) / c.fadeout, 0, 1) : 1;
+        setVolume(c.volume * Math.min(inGain, outGain));
+        updatePlaybackScrubber(time);
+        if (wasPlaying) monitor(c, token);
       }
       function stopMetadataTimer() {
         if (metadataTimer) {
@@ -514,7 +627,7 @@
       function applyDuration(nextDuration) {
         if (!Number.isFinite(nextDuration) || nextDuration <= 0) return false;
         duration = nextDuration;
-        const start = num("start", 0);
+        const start = timeNum("start", 0);
         if (!Number.isFinite(start) || start >= duration) setInput("start", 0);
         if ($("end").value.trim() === "") setInput("end", duration);
         $("durationLabel").textContent = `${duration.toFixed(3)} seconds`;
@@ -570,6 +683,7 @@
         $("fadeoutHandle").style.left = `${eo}%`;
         $("volumeHandle").style.left = `${(ei + eo) / 2}%`;
         $("volumeHandle").style.top = `${volumeY}px`;
+        updatePlaybackScrubber();
       }
       function stopTimer() {
         if (timer) {
@@ -598,6 +712,7 @@
         const tick = () => {
           if (t !== token) return;
           const now = player.getCurrentTime();
+          updatePlaybackScrubber(now);
           if (now < c.start - 0.25) {
             player.seekTo(c.start, true);
             return;
@@ -759,6 +874,37 @@
       ].forEach(([id, k, x]) =>
         $(id).addEventListener("pointerdown", (e) => beginDrag(k, x, e)),
       );
+      $("playbackScrubber").addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        seekPlayback(event);
+        const move = (moveEvent) => seekPlayback(moveEvent);
+        const up = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+      });
+      $("playbackScrubber").addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+          return;
+        event.preventDefault();
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        const current = player ? player.getCurrentTime() : c.start,
+          step = event.shiftKey ? 0.1 : 1;
+        let time = current;
+        if (event.key === "ArrowLeft") time -= step;
+        if (event.key === "ArrowRight") time += step;
+        if (event.key === "Home") time = c.start;
+        if (event.key === "End") time = c.end;
+        const box = $("playbackScrubber").getBoundingClientRect();
+        seekPlayback({ clientX: box.left + ((clamp(time, c.start, c.end) - c.start) / (c.end - c.start)) * box.width });
+      });
       ["start", "end", "fadein", "fadeout", "volume"].forEach((id) =>
         $(id).addEventListener("input", render),
       );
