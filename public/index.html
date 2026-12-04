@@ -168,6 +168,11 @@
         flex: 0 0 auto;
         padding: 0.4rem;
       }
+      .json-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
       .playback-scrubber {
         position: relative;
         height: 1.25rem;
@@ -417,6 +422,13 @@
         </button>
       </div>
     </section>
+    <section class="panel control">
+      <div class="json-controls">
+        <button id="exportJson" type="button">Save JSON</button>
+        <button id="importJson" type="button">Load JSON</button>
+        <input id="jsonFile" type="file" accept="application/json,.json" hidden />
+      </div>
+    </section>
     </div>
     <aside class="player-column">
       <p id="status" role="status">Loading YouTube API…</p>
@@ -526,24 +538,39 @@
           volume = num("volume", 100),
           loop = $("loop").checked,
           autoplay = $("autoplay").checked;
-        if (!videoId) throw Error("Enter a valid YouTube video ID or URL.");
+        return validateConfiguration({
+          videoId,
+          start,
+          end,
+          fadein,
+          fadeout,
+          volume,
+          loop,
+          autoplay,
+        });
+      }
+      function validateConfiguration(c, checkDuration = true) {
+        if (!c.videoId) throw Error("Enter a valid YouTube video ID or URL.");
         if (
-          ![start, end, fadein, fadeout, volume].every(Number.isFinite) ||
-          start < 0 ||
-          end <= start ||
-          fadein < 0 ||
-          fadeout < 0 ||
-          volume < 0 ||
-          volume > 100
+          ![c.start, c.end, c.fadein, c.fadeout, c.volume].every(Number.isFinite) ||
+          c.start < 0 ||
+          c.end <= c.start ||
+          c.fadein < 0 ||
+          c.fadeout < 0 ||
+          !Number.isInteger(c.volume) ||
+          c.volume < 0 ||
+          c.volume > 100 ||
+          typeof c.loop !== "boolean" ||
+          typeof c.autoplay !== "boolean"
         )
           throw Error(
             "Enter valid nonnegative values; end must exceed start and volume must be 0–100.",
           );
-        if (duration && end > duration)
+        if (checkDuration && duration && c.end > duration)
           throw Error(`End must be at most ${duration.toFixed(3)} seconds.`);
-        if (fadein + fadeout > end - start)
+        if (c.fadein + c.fadeout > c.end - c.start)
           throw Error("Fade-in and fade-out cannot overlap.");
-        return { videoId, start, end, fadein, fadeout, volume, loop, autoplay };
+        return { ...c };
       }
       function applyUrlConfiguration() {
         const params = new URL(window.location.href).searchParams;
@@ -572,6 +599,99 @@
         url.searchParams.set("loop", c.loop ? "1" : "0");
         url.searchParams.set("autoplay", c.autoplay ? "1" : "0");
         return url.href;
+      }
+      function configurationDocument(c) {
+        return {
+          format: "youtube-segment-player",
+          version: 1,
+          type: "configuration",
+          configuration: {
+            v: c.videoId,
+            start: c.start,
+            end: c.end,
+            fadein: c.fadein,
+            fadeout: c.fadeout,
+            volume: c.volume,
+            loop: c.loop,
+            autoplay: c.autoplay,
+          },
+        };
+      }
+      function exportJson() {
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        const json = JSON.stringify(configurationDocument(c), null, 2),
+          blob = new Blob([json], { type: "application/json" }),
+          link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `youtube-segment-config-${c.videoId}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        status("Configuration JSON saved.");
+      }
+      function importedConfiguration(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value))
+          throw Error("Configuration file must contain a JSON object.");
+        if (value.format !== "youtube-segment-player" || value.version !== 1)
+          throw Error("Unsupported configuration file format or version.");
+        if (value.type !== "configuration")
+          throw Error("Playlist files are not supported yet.");
+        const source = value.configuration;
+        if (!source || typeof source !== "object" || Array.isArray(source))
+          throw Error("Configuration file is missing its configuration object.");
+        const videoId = extract(String(source.v || ""));
+        return validateConfiguration({
+          videoId,
+          start: source.start,
+          end: source.end,
+          fadein: source.fadein,
+          fadeout: source.fadeout,
+          volume: source.volume,
+          loop: source.loop,
+          autoplay: source.autoplay,
+        }, !duration || videoId === extract($("video").value));
+      }
+      function applyImportedConfiguration(c) {
+        const previousVideoId = extract($("video").value);
+        $("video").value = c.videoId;
+        setInput("start", c.start);
+        setInput("end", c.end);
+        setInput("fadein", c.fadein);
+        setInput("fadeout", c.fadeout);
+        setInput("volume", c.volume);
+        $("loop").checked = c.loop;
+        $("autoplay").checked = c.autoplay;
+        if (apiReady && !player) {
+          createPlayer(c.videoId);
+        } else if (player && previousVideoId !== c.videoId) {
+          $("video").onchange();
+          setInput("start", c.start);
+          setInput("end", c.end);
+        }
+        else {
+          token++;
+          stopTimer();
+          if (player) player.pauseVideo();
+          render();
+        }
+        updateConfiguredUrl();
+      }
+      async function importJsonFile(file) {
+        if (file.size > 64 * 1024)
+          throw Error("Configuration file is too large.");
+        let value;
+        try {
+          value = JSON.parse(await file.text());
+        } catch (e) {
+          throw Error("Configuration file is not valid JSON.");
+        }
+        const c = importedConfiguration(value);
+        applyImportedConfiguration(c);
+        status("Configuration JSON loaded.");
       }
       function updateConfiguredUrl() {
         try {
@@ -959,6 +1079,18 @@
       $("play").onclick = () => play(false);
       $("replay").onclick = () => play(true);
       $("copyConfiguredUrl").onclick = copyConfiguredUrl;
+      $("exportJson").onclick = exportJson;
+      $("importJson").onclick = () => $("jsonFile").click();
+      $("jsonFile").onchange = async () => {
+        const file = $("jsonFile").files[0];
+        $("jsonFile").value = "";
+        if (!file) return;
+        try {
+          await importJsonFile(file);
+        } catch (e) {
+          status(e.message);
+        }
+      };
       $("configurationHelp").onclick = () => {
         const help = $("configurationHelp");
         const container = help.parentElement;
