@@ -40,6 +40,10 @@ Implemented controls:
 
 JSON import/export and configured standalone HTML export remain to be implemented.
 
+### Planned JSON formats
+
+JSON configuration files will use a versioned envelope with `format`, `version`, and `type` fields. Version 1 supports one canonical configuration per file; a future `playlist` type is reserved for ordered collections of up to 20 configurations. See [CONFIGURATION_JSON_SCHEMAS.md](CONFIGURATION_JSON_SCHEMAS.md) for the detailed schemas, validation rules, and future playlist decisions.
+
 The current acceptance video is:
 
 `https://www.youtube.com/watch?v=5d12mfIvBGw`
@@ -73,7 +77,7 @@ Stop the server with `Ctrl-C`.
 On Windows, the equivalent command is usually:
 
 ```bat
-py -m http.server 8080 --bind 127.0.0.1
+py -m http.server 8080 --bind 127.0.0.1 --directory public
 ```
 
 The project can be shared as a folder or ZIP, but a recipient needs either Python or another local static HTTP server. The application is not currently a self-contained executable.
