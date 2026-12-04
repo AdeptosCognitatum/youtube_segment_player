@@ -61,7 +61,7 @@ The local server must bind exclusively to `127.0.0.1`, but the browser must open
 From the project directory, use Python's static server with an explicit loopback bind:
 
 ```bash
-python3 -m http.server 8080 --bind 127.0.0.1
+python3 -m http.server 8080 --bind 127.0.0.1 --directory public
 ```
 
 Then open:

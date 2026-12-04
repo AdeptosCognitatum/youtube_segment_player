@@ -9,7 +9,7 @@ Read these files before changing code:
 - [README.md](README.md)
 - [YOUTUBE_SEGMENT_PLAYER_DESIGN.md](YOUTUBE_SEGMENT_PLAYER_DESIGN.md)
 - [YOUTUBE_SEGMENT_PLAYER_CODEX_HANDOFF.md](YOUTUBE_SEGMENT_PLAYER_CODEX_HANDOFF.md)
-- [index.html](index.html)
+- [index.html](public/index.html)
 
 ## Current implementation state
 
@@ -100,7 +100,7 @@ JSON import replaces current settings only after validation. Export the effectiv
 Distinguish actual browser tests from proposed tests. Test with the known-good video or another confirmed embeddable finite video. Use only loopback server commands such as:
 
 ```bash
-python3 -m http.server 8080 --bind 127.0.0.1
+python3 -m http.server 8080 --bind 127.0.0.1 --directory public
 ```
 
 Open the page specifically at `http://localhost:8080/index.html`. The exact `localhost` origin is passed to YouTube and was required for the tested video to avoid Error 150.
