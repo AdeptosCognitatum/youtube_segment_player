@@ -30,7 +30,7 @@
         --accent: #174b7a;
       }
       body {
-        max-width: 760px;
+        max-width: 1300px;
         margin: 2rem auto;
         padding: 0 1rem;
         font:
@@ -38,6 +38,13 @@
           sans-serif;
         color: var(--page-foreground);
         background: var(--page-background);
+      }
+      h1 {
+        display: inline-block;
+        margin-right: 2rem;
+      }
+      body > label {
+        display: inline-block;
       }
       label {
         display: block;
@@ -61,9 +68,28 @@
       .control {
         margin: 1rem 0;
       }
+      .panel {
+        margin: 1rem 0;
+        padding: 0.75rem;
+        border: 1px solid var(--control-border);
+      }
+      .page-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .controls-column,
+      .player-column {
+        min-width: 0;
+      }
+      .player-column {
+        position: sticky;
+        top: 1rem;
+      }
       #player {
         margin-top: 1rem;
-        max-width: 640px;
+        max-width: none;
         aspect-ratio: 16/9;
       }
       #player iframe {
@@ -77,6 +103,47 @@
       #configuredUrl {
         width: 100%;
         max-width: none;
+      }
+      .configuration-label {
+        position: relative;
+      }
+      .info-button {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin: 0;
+        padding: 0;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font-weight: 700;
+        line-height: 1;
+        cursor: help;
+      }
+      .info-hint {
+        position: absolute;
+        z-index: 1;
+        top: 1.7rem;
+        left: 0;
+        width: 18rem;
+        padding: 0.5rem;
+        color: var(--page-foreground);
+        background: var(--control-background);
+        border: 1px solid var(--control-border);
+        box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 25%);
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity 120ms ease;
+      }
+      .configuration-label:hover .info-hint,
+      .configuration-label:focus-within .info-hint,
+      .configuration-label.open .info-hint {
+        visibility: visible;
+        opacity: 1;
+      }
+      .copy-icon {
+        width: 1rem;
+        height: 1rem;
+        margin-right: 0.35rem;
+        vertical-align: -0.15rem;
       }
       .track {
         position: relative;
@@ -161,6 +228,15 @@
         line-height: 28px;
         cursor: ns-resize;
       }
+      @media (max-width: 800px) {
+        .page-layout {
+          grid-template-columns: 1fr;
+        }
+        .player-column {
+          position: static;
+          grid-row: 1;
+        }
+      }
     </style>
   </head>
   <body>
@@ -169,6 +245,9 @@
       <input id="lightTheme" type="checkbox" />
       Light theme
     </label>
+    <main class="page-layout">
+    <div class="controls-column">
+    <section class="panel">
     <label
       >Video URL or ID
       <input
@@ -209,7 +288,8 @@
         <span>0</span><span id="durationLabel">duration unavailable</span>
       </div>
     </section>
-    <section class="control">
+    </section>
+    <section class="panel control">
       <label
         >Fade-in
         <input id="fadein" type="number" min="0" step="0.001" value="0" />
@@ -259,22 +339,42 @@
       </div>
       <div class="axis"><span>segment start</span><span>segment end</span></div>
     </section>
-    <label><input id="loop" type="checkbox" /> Loop</label
-    ><label><input id="autoplay" type="checkbox" /> Attempt autoplay</label
-    ><button id="play" type="button">Play</button
-    ><button id="pause" type="button">Pause</button
-    ><button id="replay" type="button">Replay</button>
-    <section class="control">
-      <label
-        >Configured URL
-        <input id="configuredUrl" type="text" readonly />
-      </label>
-      <button id="copyConfiguredUrl" type="button">
-        Copy Configured URL
-      </button>
-    </section>
-    <p id="status" role="status">Loading YouTube API…</p>
-    <div id="player"></div>
+    </div>
+    <aside class="player-column">
+      <p id="status" role="status">Loading YouTube API…</p>
+      <div id="player"></div>
+      <section class="panel">
+        <label><input id="loop" type="checkbox" /> Loop</label
+        ><label><input id="autoplay" type="checkbox" /> Attempt autoplay</label
+        ><button id="play" type="button">Play</button
+        ><button id="pause" type="button">Pause</button
+        ><button id="replay" type="button">Replay</button>
+        <label class="configuration-label"
+          >Configuration URL
+          <button
+            id="configurationHelp"
+            class="info-button"
+            type="button"
+            aria-label="Configuration URL help"
+            aria-expanded="false"
+            aria-describedby="configurationHelpText"
+          >i</button>
+          <span id="configurationHelpText" class="info-hint" role="tooltip"
+            >Your configuration is encoded in this URL. Save the URL and use it
+            later to reuse the same configuration.</span
+          >
+          <input id="configuredUrl" type="text" readonly />
+        </label>
+        <button id="copyConfiguredUrl" type="button">
+          <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          Copy Configuration URL
+        </button>
+      </section>
+    </aside>
+    </main>
     <script>
       let player,
         apiReady = false,
@@ -679,6 +779,19 @@
       $("play").onclick = () => play(false);
       $("replay").onclick = () => play(true);
       $("copyConfiguredUrl").onclick = copyConfiguredUrl;
+      $("configurationHelp").onclick = () => {
+        const help = $("configurationHelp");
+        const container = help.parentElement;
+        const open = container.classList.toggle("open");
+        help.setAttribute("aria-expanded", String(open));
+      };
+      document.addEventListener("pointerdown", (event) => {
+        const container = $("configurationHelp").parentElement;
+        if (!container.contains(event.target)) {
+          container.classList.remove("open");
+          $("configurationHelp").setAttribute("aria-expanded", "false");
+        }
+      });
       $("pause").onclick = () => {
         token++;
         stopTimer();
