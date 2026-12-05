@@ -41,13 +41,14 @@
       }
       h1 {
         margin: 0;
+        font-size: 2.3rem;
       }
       .top-bar {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 1.5rem;
+        gap: 1.3rem;
         align-items: center;
-        margin-bottom: 1rem;
+        margin-bottom: 0.1rem;
       }
       .title-controls {
         display: flex;
@@ -173,6 +174,18 @@
         flex: 1;
         min-width: 0;
       }
+      .configuration-exchange {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: center;
+      }
+      .configuration-exchange-section {
+        min-width: 0;
+      }
+      .configuration-exchange-section .panel-heading {
+        margin-bottom: 0.35rem;
+      }
       .icon-button {
         width: 2.5rem;
         height: 2.5rem;
@@ -183,6 +196,16 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.35rem;
+      }
+      .playlist-file-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      .playlist-file-row .playlist-summary {
+        margin: 0;
+        text-align: right;
       }
       .panel-heading {
         margin: 0 0 0.5rem;
@@ -213,7 +236,7 @@
         color: var(--muted-foreground);
       }
       .playlist-items {
-        max-height: 17rem;
+        max-height: 15.5rem;
         margin: 0.75rem 0;
         overflow-y: auto;
         padding-left: 1.5rem;
@@ -274,7 +297,7 @@
       }
       .playback-scrubber {
         position: relative;
-        height: 0.875rem;
+        height: 1.5rem;
         margin: 1rem 0 0.35rem;
         background: var(--track-background);
         border-radius: 0.4375rem;
@@ -412,6 +435,16 @@
           align-items: flex-start;
           flex-wrap: wrap;
         }
+        .configuration-exchange {
+          grid-template-columns: 1fr;
+        }
+        .playlist-file-row {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        .playlist-file-row .playlist-summary {
+          text-align: left;
+        }
       }
     </style>
   </head>
@@ -520,81 +553,83 @@
       </div>
       <div class="axis"><span>segment start</span><span>segment end</span></div>
     </section>
-    <section class="panel control">
-      <div class="configuration-url-row">
-        <label class="configuration-label"
-          >Configuration URL
-          <span class="configuration-help">
-            <button
-              id="configurationHelp"
-              class="info-button"
-              type="button"
-              aria-label="Configuration URL help"
-              aria-expanded="false"
-              aria-describedby="configurationHelpText"
-            >i</button>
-            <span id="configurationHelpText" class="info-hint" role="tooltip"
-              >Your configuration is encoded in this URL. Save the URL and use it
-              later to reuse the same configuration.</span
-            >
-          </span>
-          <input id="configuredUrl" type="text" readonly />
-        </label>
-        <button
-          id="copyConfiguredUrl"
-          class="icon-button"
-          type="button"
-          aria-label="Copy Configuration URL"
-          title="Copy Configuration URL"
-        >
-          <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
-            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" />
-          </svg>
-        </button>
+    <section class="panel">
+      <div class="playback-toolbar">
+        <div class="playback-buttons">
+          <button id="play" type="button">Play</button
+          ><button id="pause" type="button">Pause</button
+          ><button id="replay" type="button">Replay</button>
+        </div>
+        <div class="playback-options">
+          <label><input id="loop" type="checkbox" /> Loop</label>
+          <label><input id="autoplay" type="checkbox" /> Attempt autoplay</label>
+        </div>
+      </div>
+      <div
+        id="playbackScrubber"
+        class="playback-scrubber"
+        role="slider"
+        aria-label="Playback position within configured segment"
+        aria-valuemin="0"
+        aria-valuemax="0"
+        aria-valuenow="0"
+        tabindex="0"
+      >
+        <div id="playbackPlayhead" class="playback-playhead"></div>
+      </div>
+      <div class="axis">
+        <span id="playbackStartLabel">segment start</span>
+        <span id="playbackPositionLabel">00:00:00</span>
+        <span id="playbackEndLabel">segment end</span>
       </div>
     </section>
-    <section class="panel control">
-      <h2 class="panel-heading">Configuration File...</h2>
-      <div class="json-controls">
-        <button id="exportJson" type="button">Save JSON</button>
-        <button id="importJson" type="button">Load JSON</button>
-        <input id="jsonFile" type="file" accept="application/json,.json" hidden />
+    <section class="panel control configuration-exchange">
+      <div class="configuration-exchange-section">
+        <h2 class="panel-heading">Configuration File...</h2>
+        <div class="json-controls">
+          <button id="exportJson" type="button">Save JSON</button>
+          <button id="importJson" type="button">Load JSON</button>
+          <input id="jsonFile" type="file" accept="application/json,.json" hidden />
+        </div>
+      </div>
+      <div class="configuration-exchange-section">
+        <div class="configuration-url-row">
+          <label class="configuration-label"
+            >Configuration URL
+            <span class="configuration-help">
+              <button
+                id="configurationHelp"
+                class="info-button"
+                type="button"
+                aria-label="Configuration URL help"
+                aria-expanded="false"
+                aria-describedby="configurationHelpText"
+              >i</button>
+              <span id="configurationHelpText" class="info-hint" role="tooltip"
+                >Your configuration is encoded in this URL. Save the URL and use it
+                later to reuse the same configuration.</span
+              >
+            </span>
+            <input id="configuredUrl" type="text" readonly />
+          </label>
+          <button
+            id="copyConfiguredUrl"
+            class="icon-button"
+            type="button"
+            aria-label="Copy Configuration URL"
+            title="Copy Configuration URL"
+          >
+            <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </button>
+        </div>
       </div>
     </section>
     </div>
     <aside class="player-column">
       <div id="player"></div>
-      <section class="panel">
-        <div class="playback-toolbar">
-          <div class="playback-buttons">
-            <button id="play" type="button">Play</button
-            ><button id="pause" type="button">Pause</button
-            ><button id="replay" type="button">Replay</button>
-          </div>
-          <div class="playback-options">
-            <label><input id="loop" type="checkbox" /> Loop</label>
-            <label><input id="autoplay" type="checkbox" /> Attempt autoplay</label>
-          </div>
-        </div>
-        <div
-          id="playbackScrubber"
-          class="playback-scrubber"
-          role="slider"
-          aria-label="Playback position within configured segment"
-          aria-valuemin="0"
-          aria-valuemax="0"
-          aria-valuenow="0"
-          tabindex="0"
-        >
-          <div id="playbackPlayhead" class="playback-playhead"></div>
-        </div>
-        <div class="axis">
-          <span id="playbackStartLabel">segment start</span>
-          <span id="playbackPositionLabel">00:00:00</span>
-          <span id="playbackEndLabel">segment end</span>
-        </div>
-      </section>
       <section class="panel">
         <div class="playlist-header">
           <h2 class="playlist-heading">Playlist Editor</h2>
@@ -626,14 +661,16 @@
           <button id="playPlaylist" type="button">Play Playlist</button>
           <button id="stopPlaylist" type="button">Stop Playlist</button>
         </div>
-        <div class="json-controls">
-          <button id="loadPlaylist" type="button">Load Playlist JSON</button>
-          <button id="savePlaylist" type="button" disabled>Save Playlist JSON</button>
-          <input id="playlistFile" type="file" accept="application/json,.json" hidden />
+        <div class="playlist-file-row">
+          <div class="json-controls">
+            <button id="loadPlaylist" type="button">Load Playlist JSON</button>
+            <button id="savePlaylist" type="button" disabled>Save Playlist JSON</button>
+            <input id="playlistFile" type="file" accept="application/json,.json" hidden />
+          </div>
+          <p id="playlistSummary" class="playlist-summary">
+            No playlist is being worked on.
+          </p>
         </div>
-        <p id="playlistSummary" class="playlist-summary">
-          No playlist is being worked on.
-        </p>
       </section>
     </aside>
     </main>
@@ -1065,18 +1102,20 @@
           return;
         playlist = nextPlaylist;
         updatePlaylistControls();
+        const firstConfiguration = playlist.items[0].configuration;
         applyImportedConfiguration({
-          videoId: playlist.items[0].configuration.v,
-          start: playlist.items[0].configuration.start,
-          end: playlist.items[0].configuration.end,
-          fadein: playlist.items[0].configuration.fadein,
-          fadeout: playlist.items[0].configuration.fadeout,
-          volume: playlist.items[0].configuration.volume,
-          loop: playlist.items[0].configuration.loop,
-          autoplay: playlist.items[0].configuration.autoplay,
+          videoId: firstConfiguration.v,
+          start: firstConfiguration.start,
+          end: firstConfiguration.end,
+          fadein: firstConfiguration.fadein,
+          fadeout: firstConfiguration.fadeout,
+          volume: firstConfiguration.volume,
+          loop: firstConfiguration.loop,
+          autoplay: false,
         });
         status(`Playlist "${playlist.name}" loaded.`);
         refreshPlaylistTitles();
+        if (firstConfiguration.autoplay) playPlaylist();
       }
       function stopPlaylist() {
         playlistPlayback = false;
@@ -1114,6 +1153,9 @@
           duration = 0;
           $("end").value = formatTime(c.end);
           player.loadVideoById(c.v);
+          waitForDuration();
+        } else if (!apiReady || !duration) {
+          playlistPendingPlay = true;
           waitForDuration();
         } else {
           playlistPendingPlay = false;
