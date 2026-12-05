@@ -103,6 +103,7 @@ Playlist rules:
 - `items` is an ordered array; array order defines playback order.
 - Each item contains one canonical `configuration` object.
 - `name` is optional metadata for display and organization.
+- `title` is optional video-title metadata for display; it may be refreshed from YouTube and does not affect playback validity.
 - `name` and playlist-level metadata do not affect playback validity.
 - Nested playlists are not supported.
 - The application policy limit is 20 items per playlist.

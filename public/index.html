@@ -177,16 +177,44 @@
         margin: 0 0 0.5rem;
         font-size: 1rem;
       }
+      .playlist-header {
+        display: grid;
+        grid-template-columns: auto auto minmax(12rem, 1fr);
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .playlist-heading {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+      .playlist-name-label {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin: 0;
+      }
+      .playlist-name-label input {
+        min-width: 0;
+        width: 100%;
+      }
       .playlist-summary {
         margin: 0.5rem 0 0;
         color: var(--muted-foreground);
       }
       .playlist-items {
+        max-height: 17rem;
         margin: 0.75rem 0;
+        overflow-y: auto;
         padding-left: 1.5rem;
       }
       .playlist-item {
         margin: 0.5rem 0;
+      }
+      .playlist-item-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto minmax(8rem, 1fr);
+        align-items: center;
+        gap: 0.35rem;
       }
       .playlist-item.dragging {
         opacity: 0.5;
@@ -196,8 +224,16 @@
         outline-offset: 2px;
       }
       .playlist-item-details {
-        display: inline-block;
-        margin-right: 0.35rem;
+        min-width: 0;
+        overflow: hidden;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.675rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .playlist-item-title {
+        min-width: 0;
+        width: 100%;
       }
       .playlist-remove-confirm {
         margin-top: 0.35rem;
@@ -488,23 +524,27 @@
         </div>
       </section>
       <section class="panel">
-        <h2 class="panel-heading">Playlist</h2>
-        <label
-          >Name
-          <input id="playlistName" type="text" maxlength="100" value="Untitled Playlist" />
-        </label>
+        <div class="playlist-header">
+          <h2 class="playlist-heading">Playlist Editor</h2>
         <button id="createPlaylist" type="button" disabled>
           Create Playlist from Current
         </button>
+          <label class="playlist-name-label"
+            >Playlist Name
+            <input id="playlistName" type="text" maxlength="100" value="Untitled Playlist" />
+          </label>
+        </div>
         <ol id="playlistItems" class="playlist-items"></ol>
         <div id="playlistActions" hidden>
           <button id="addToPlaylist" type="button">Add Current Configuration</button>
           <button id="playPlaylist" type="button">Play Playlist</button>
           <button id="stopPlaylist" type="button">Stop Playlist</button>
-          <button id="savePlaylist" type="button">Save Playlist JSON</button>
         </div>
-        <button id="loadPlaylist" type="button">Load Playlist JSON</button>
-        <input id="playlistFile" type="file" accept="application/json,.json" hidden />
+        <div class="json-controls">
+          <button id="loadPlaylist" type="button">Load Playlist JSON</button>
+          <button id="savePlaylist" type="button" disabled>Save Playlist JSON</button>
+          <input id="playlistFile" type="file" accept="application/json,.json" hidden />
+        </div>
         <p id="playlistSummary" class="playlist-summary">
           No playlist is being worked on.
         </p>
@@ -684,19 +724,23 @@
         } catch (e) {}
         button.disabled = !valid;
         $("playlistActions").hidden = !playlist;
+        $("savePlaylist").disabled = !playlist;
         $("playlistName").value = playlist ? playlist.name : $("playlistName").value;
         $("playlistItems").replaceChildren();
         if (playlist) {
           playlist.items.forEach((item, index) => {
             const entry = document.createElement("li"),
+              row = document.createElement("div"),
               details = document.createElement("span"),
               use = document.createElement("button"),
               remove = document.createElement("button"),
+              title = document.createElement("input"),
               confirmation = document.createElement("div"),
               cancelRemove = document.createElement("button"),
               confirmRemove = document.createElement("button"),
               c = item.configuration;
             entry.className = "playlist-item";
+            row.className = "playlist-item-row";
             entry.draggable = true;
             entry.addEventListener("dragstart", (event) => {
               draggedPlaylistIndex = index;
@@ -731,6 +775,11 @@
             });
             details.className = "playlist-item-details";
             details.textContent = `${c.v} (${formatTime(c.start)}–${formatTime(c.end)})`;
+            title.className = "playlist-item-title";
+            title.type = "text";
+            title.readOnly = true;
+            title.value = item.title || "Title unavailable";
+            title.title = title.value;
             use.type = "button";
             use.textContent = "Use";
             use.onclick = () => applyImportedConfiguration({
@@ -768,7 +817,8 @@
               if (!playlist.items.length) playlist = null;
               updatePlaylistControls();
             };
-            entry.append(details, use, remove, confirmation);
+            row.append(details, use, remove, title);
+            entry.append(row, confirmation);
             $("playlistItems").append(entry);
           });
         }
@@ -798,6 +848,7 @@
           items: [{ configuration: configurationDocument(c).configuration }],
         };
         updatePlaylistControls();
+        refreshPlaylistTitles();
         status("Playlist created from the current configuration.");
       }
       function addCurrentToPlaylist() {
@@ -810,7 +861,27 @@
         if (!playlist) return createPlaylistFromCurrent();
         playlist.items.push({ configuration: configurationDocument(c).configuration });
         updatePlaylistControls();
+        refreshPlaylistTitles();
         status("Current configuration added to the playlist.");
+      }
+      async function refreshPlaylistTitles() {
+        if (!playlist) return;
+        const target = playlist;
+        await Promise.all(
+          target.items.map(async (item) => {
+            if (item.title) return;
+            try {
+              const response = await fetch(
+                `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${item.configuration.v}`)}&format=json`,
+              );
+              if (!response.ok) throw Error("Title unavailable");
+              const data = await response.json();
+              if (typeof data.title === "string" && data.title.trim())
+                item.title = data.title.trim();
+            } catch (e) {}
+          }),
+        );
+        if (playlist === target) updatePlaylistControls();
       }
       function playlistDocument() {
         if (!playlist || !playlist.items.length)
@@ -872,6 +943,7 @@
           );
           return {
             name: typeof item.name === "string" ? item.name : undefined,
+            title: typeof item.title === "string" ? item.title : undefined,
             configuration: configurationDocument(c).configuration,
           };
         });
@@ -909,6 +981,7 @@
           autoplay: playlist.items[0].configuration.autoplay,
         });
         status(`Playlist "${playlist.name}" loaded.`);
+        refreshPlaylistTitles();
       }
       function stopPlaylist() {
         playlistPlayback = false;
