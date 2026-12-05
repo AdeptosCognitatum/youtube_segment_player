@@ -40,11 +40,22 @@
         background: var(--page-background);
       }
       h1 {
-        display: inline-block;
-        margin-right: 2rem;
+        margin: 0;
       }
-      body > label {
-        display: inline-block;
+      .top-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1.5rem;
+        align-items: center;
+        margin-bottom: 1rem;
+      }
+      .title-controls {
+        display: flex;
+        align-items: center;
+        gap: 2rem;
+      }
+      .top-bar #status {
+        margin: 0;
       }
       label {
         display: block;
@@ -207,6 +218,29 @@
         overflow-y: auto;
         padding-left: 1.5rem;
       }
+      .playlist-scroll-container {
+        position: relative;
+      }
+      .scroll-indicator {
+        position: absolute;
+        left: 0.2rem;
+        z-index: 1;
+        color: var(--page-foreground);
+        font-size: 2.5rem;
+        line-height: 1;
+        opacity: 0.35;
+        pointer-events: none;
+        text-shadow: 0 1px 3px #000;
+      }
+      .scroll-indicator[hidden] {
+        display: none;
+      }
+      .scroll-indicator-up {
+        top: -0.2rem;
+      }
+      .scroll-indicator-down {
+        bottom: -0.2rem;
+      }
       .playlist-item {
         margin: 0.5rem 0;
       }
@@ -240,24 +274,45 @@
       }
       .playback-scrubber {
         position: relative;
-        height: 1.25rem;
+        height: 0.875rem;
         margin: 1rem 0 0.35rem;
         background: var(--track-background);
-        border-radius: 0.625rem;
+        border-radius: 0.4375rem;
         cursor: pointer;
         touch-action: none;
       }
       .playback-playhead {
         position: absolute;
-        top: -0.25rem;
+        top: -0.175rem;
         width: 0.75rem;
-        height: 1.75rem;
+        height: 1.225rem;
         margin-left: -0.375rem;
         border: 2px solid var(--accent);
         border-radius: 0.35rem;
         background: #fff;
         cursor: ew-resize;
         touch-action: none;
+      }
+      .playback-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      .playback-buttons,
+      .playback-options {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .playback-options {
+        padding: 0.15rem 0.75rem;
+        border: 1px solid var(--accent);
+        border-radius: 1.5rem;
+      }
+      .playback-options label {
+        margin: 0;
+        white-space: nowrap;
       }
       .track {
         position: relative;
@@ -343,6 +398,9 @@
         cursor: ns-resize;
       }
       @media (max-width: 800px) {
+        .top-bar {
+          grid-template-columns: 1fr;
+        }
         .page-layout {
           grid-template-columns: 1fr;
         }
@@ -350,15 +408,24 @@
           position: static;
           grid-row: 1;
         }
+        .playback-toolbar {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
       }
     </style>
   </head>
   <body>
-    <h1>YouTube Segment Player</h1>
-    <label>
-      <input id="lightTheme" type="checkbox" />
-      Light theme
-    </label>
+    <div class="top-bar">
+      <div class="title-controls">
+        <h1>YouTube Segment Player</h1>
+        <label>
+          <input id="lightTheme" type="checkbox" />
+          Light theme
+        </label>
+      </div>
+      <p id="status" role="status">Loading YouTube API…</p>
+    </div>
     <main class="page-layout">
     <div class="controls-column">
     <section class="panel">
@@ -497,14 +564,19 @@
     </section>
     </div>
     <aside class="player-column">
-      <p id="status" role="status">Loading YouTube API…</p>
       <div id="player"></div>
       <section class="panel">
-        <label><input id="loop" type="checkbox" /> Loop</label
-        ><label><input id="autoplay" type="checkbox" /> Attempt autoplay</label
-        ><button id="play" type="button">Play</button
-        ><button id="pause" type="button">Pause</button
-        ><button id="replay" type="button">Replay</button>
+        <div class="playback-toolbar">
+          <div class="playback-buttons">
+            <button id="play" type="button">Play</button
+            ><button id="pause" type="button">Pause</button
+            ><button id="replay" type="button">Replay</button>
+          </div>
+          <div class="playback-options">
+            <label><input id="loop" type="checkbox" /> Loop</label>
+            <label><input id="autoplay" type="checkbox" /> Attempt autoplay</label>
+          </div>
+        </div>
         <div
           id="playbackScrubber"
           class="playback-scrubber"
@@ -534,7 +606,21 @@
             <input id="playlistName" type="text" maxlength="100" value="Untitled Playlist" />
           </label>
         </div>
-        <ol id="playlistItems" class="playlist-items"></ol>
+        <div class="playlist-scroll-container">
+          <span
+            id="playlistScrollUp"
+            class="scroll-indicator scroll-indicator-up"
+            aria-hidden="true"
+            hidden
+          >▲</span>
+          <ol id="playlistItems" class="playlist-items"></ol>
+          <span
+            id="playlistScrollDown"
+            class="scroll-indicator scroll-indicator-down"
+            aria-hidden="true"
+            hidden
+          >▼</span>
+        </div>
         <div id="playlistActions" hidden>
           <button id="addToPlaylist" type="button">Add Current Configuration</button>
           <button id="playPlaylist" type="button">Play Playlist</button>
@@ -825,6 +911,15 @@
         $("playlistSummary").textContent = playlist
           ? `Playlist in progress: ${playlist.items.length} configuration${playlist.items.length === 1 ? "" : "s"}.`
           : "No playlist is being worked on.";
+        updatePlaylistScrollIndicators();
+      }
+      function updatePlaylistScrollIndicators() {
+        const list = $("playlistItems"),
+          hasOverflow = list.scrollHeight > list.clientHeight + 1;
+        $("playlistScrollUp").hidden =
+          !hasOverflow || list.scrollTop <= 1;
+        $("playlistScrollDown").hidden =
+          !hasOverflow || list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
       }
       function createPlaylistFromCurrent() {
         let c;
@@ -1538,6 +1633,7 @@
           status(e.message);
         }
       };
+      $("playlistItems").addEventListener("scroll", updatePlaylistScrollIndicators);
       $("jsonFile").onchange = async () => {
         const file = $("jsonFile").files[0];
         $("jsonFile").value = "";
