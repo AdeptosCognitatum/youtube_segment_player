@@ -479,6 +479,10 @@
       </section>
       <section class="panel">
         <h2 class="panel-heading">Playlist</h2>
+        <label
+          >Name
+          <input id="playlistName" type="text" maxlength="100" value="Untitled Playlist" />
+        </label>
         <button id="createPlaylist" type="button" disabled>
           Create Playlist from Current
         </button>
@@ -487,7 +491,10 @@
           <button id="addToPlaylist" type="button">Add Current Configuration</button>
           <button id="playPlaylist" type="button">Play Playlist</button>
           <button id="stopPlaylist" type="button">Stop Playlist</button>
+          <button id="savePlaylist" type="button">Save Playlist JSON</button>
         </div>
+        <button id="loadPlaylist" type="button">Load Playlist JSON</button>
+        <input id="playlistFile" type="file" accept="application/json,.json" hidden />
         <p id="playlistSummary" class="playlist-summary">
           No playlist is being worked on.
         </p>
@@ -666,6 +673,7 @@
         } catch (e) {}
         button.disabled = !valid;
         $("playlistActions").hidden = !playlist;
+        $("playlistName").value = playlist ? playlist.name : $("playlistName").value;
         $("playlistItems").replaceChildren();
         if (playlist) {
           playlist.items.forEach((item, index) => {
@@ -723,6 +731,7 @@
           format: "youtube-segment-player",
           version: 1,
           type: "playlist",
+          name: $("playlistName").value.trim() || "Untitled Playlist",
           items: [{ configuration: configurationDocument(c).configuration }],
         };
         updatePlaylistControls();
@@ -739,6 +748,104 @@
         playlist.items.push({ configuration: configurationDocument(c).configuration });
         updatePlaylistControls();
         status("Current configuration added to the playlist.");
+      }
+      function playlistDocument() {
+        if (!playlist || !playlist.items.length)
+          throw Error("Create a playlist before saving it.");
+        return {
+          format: "youtube-segment-player",
+          version: 1,
+          type: "playlist",
+          name: playlist.name,
+          items: playlist.items,
+        };
+      }
+      function savePlaylist() {
+        let documentValue;
+        try {
+          documentValue = playlistDocument();
+        } catch (e) {
+          return status(e.message);
+        }
+        const json = JSON.stringify(documentValue, null, 2),
+          blob = new Blob([json], { type: "application/json" }),
+          link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${(playlist.name || "playlist").replace(/[^a-z0-9_-]+/gi, "-")}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        status("Playlist JSON saved.");
+      }
+      function importedPlaylist(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value))
+          throw Error("Playlist file must contain a JSON object.");
+        if (value.format !== "youtube-segment-player" || value.version !== 1)
+          throw Error("Unsupported playlist file format or version.");
+        if (value.type !== "playlist")
+          throw Error("This file is not a playlist.");
+        if (!Array.isArray(value.items) || !value.items.length)
+          throw Error("Playlist must contain at least one configuration.");
+        if (value.items.length > 20)
+          throw Error("Playlist cannot contain more than 20 configurations.");
+        const items = value.items.map((item) => {
+          if (!item || typeof item !== "object" || Array.isArray(item))
+            throw Error("Playlist contains an invalid item.");
+          const source = item.configuration;
+          if (!source || typeof source !== "object" || Array.isArray(source))
+            throw Error("Playlist item is missing its configuration.");
+          const videoId = extract(String(source.v || ""));
+          const c = validateConfiguration(
+            {
+              videoId,
+              start: source.start,
+              end: source.end,
+              fadein: source.fadein,
+              fadeout: source.fadeout,
+              volume: source.volume,
+              loop: source.loop,
+              autoplay: source.autoplay,
+            },
+            !duration || videoId === extract($("video").value),
+          );
+          return {
+            name: typeof item.name === "string" ? item.name : undefined,
+            configuration: configurationDocument(c).configuration,
+          };
+        });
+        return {
+          format: "youtube-segment-player",
+          version: 1,
+          type: "playlist",
+          name: typeof value.name === "string" && value.name.trim()
+            ? value.name.trim().slice(0, 100)
+            : "Untitled Playlist",
+          items,
+        };
+      }
+      async function loadPlaylistFile(file) {
+        if (file.size > 64 * 1024) throw Error("Playlist file is too large.");
+        let value;
+        try {
+          value = JSON.parse(await file.text());
+        } catch (e) {
+          throw Error("Playlist file is not valid JSON.");
+        }
+        const nextPlaylist = importedPlaylist(value);
+        if (playlist && !window.confirm("Replace the current playlist with the loaded playlist?"))
+          return;
+        playlist = nextPlaylist;
+        updatePlaylistControls();
+        applyImportedConfiguration({
+          videoId: playlist.items[0].configuration.v,
+          start: playlist.items[0].configuration.start,
+          end: playlist.items[0].configuration.end,
+          fadein: playlist.items[0].configuration.fadein,
+          fadeout: playlist.items[0].configuration.fadeout,
+          volume: playlist.items[0].configuration.volume,
+          loop: playlist.items[0].configuration.loop,
+          autoplay: playlist.items[0].configuration.autoplay,
+        });
+        status(`Playlist "${playlist.name}" loaded.`);
       }
       function stopPlaylist() {
         playlistPlayback = false;
@@ -1279,6 +1386,22 @@
       $("addToPlaylist").onclick = addCurrentToPlaylist;
       $("playPlaylist").onclick = playPlaylist;
       $("stopPlaylist").onclick = stopPlaylist;
+      $("savePlaylist").onclick = savePlaylist;
+      $("loadPlaylist").onclick = () => $("playlistFile").click();
+      $("playlistName").onchange = () => {
+        if (playlist) playlist.name = $("playlistName").value.trim() || "Untitled Playlist";
+        updatePlaylistControls();
+      };
+      $("playlistFile").onchange = async () => {
+        const file = $("playlistFile").files[0];
+        $("playlistFile").value = "";
+        if (!file) return;
+        try {
+          await loadPlaylistFile(file);
+        } catch (e) {
+          status(e.message);
+        }
+      };
       $("jsonFile").onchange = async () => {
         const file = $("jsonFile").files[0];
         $("jsonFile").value = "";

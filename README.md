@@ -38,7 +38,7 @@ Implemented controls:
 - URL query-parameter configuration for video, segment, fades, volume, loop, and autoplay
 - Configured URL display and copy, with selectable-text fallback when clipboard access fails
 
-JSON import/export and configured standalone HTML export remain to be implemented.
+JSON import/export and playlist JSON save/load are implemented. Configured standalone HTML export remains to be implemented.
 
 ### Planned JSON formats
 

@@ -55,11 +55,11 @@ The `configuration` object is the canonical playback configuration:
 
 Times remain numeric seconds in JSON. The UI may display Start and End as `HH:MM:SS` timecodes, but the file format uses seconds for precision and consistency with URL parameters and the internal playback model.
 
-The first implementation supports only `type: configuration` documents.
+The application supports `type: configuration` documents and, separately, named `type: playlist` documents.
 
 ## Future playlist document
 
-Playlist support is reserved for a later feature. The planned version 1 shape is:
+Version 1 playlist documents use this shape:
 
 ```json
 {
@@ -109,7 +109,7 @@ Playlist rules:
 - Empty playlists should be rejected unless a future UI explicitly gives them meaning.
 - The playlist is valid only if every item is valid.
 
-The first implementation should recognize the `playlist` type as a reserved future type. If encountered before playlist support exists, it should reject the document with a clear “playlist files are not supported yet” message without changing the current configuration.
+Playlist JSON save/load is supported. Loading validates the complete playlist before replacing the current playlist and then loads the first item into the normal editor. Shuffle mode is intentionally out of scope; playlist order is deliberate and follows the `items` array.
 
 ## Validation
 
@@ -137,7 +137,7 @@ Playlist sequencing is intentionally separate from individual configuration auto
 - A user gesture may still be required to start the first clip because of browser autoplay policy.
 - Per-clip `loop` requires an explicit future rule because an infinitely looping item would prevent the playlist from advancing.
 
-Possible future policies include ignoring per-clip loop in playlist mode, replacing it with a finite repeat count, or disallowing looping when playlist autoplay is enabled. This decision is not made by the current schema.
+The current playlist player disables per-item Loop and Autoplay while sequencing so that playback advances reliably. Possible future policies include finite repeat counts or playlist-level looping, but shuffle mode is not part of the current user story.
 
 ## Versioning and migration
 
