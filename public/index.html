@@ -188,6 +188,13 @@
       .playlist-item {
         margin: 0.5rem 0;
       }
+      .playlist-item.dragging {
+        opacity: 0.5;
+      }
+      .playlist-item.drag-over {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
       .playlist-item-details {
         display: inline-block;
         margin-right: 0.35rem;
@@ -514,7 +521,8 @@
         playlistPlayback = false,
         playlistIndex = -1,
         playlistPendingPlay = false,
-        playlistTransitioning = false;
+        playlistTransitioning = false,
+        draggedPlaylistIndex = -1;
       const $ = (id) => document.getElementById(id),
         clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const status = (m) => ($("status").textContent = m);
@@ -683,6 +691,38 @@
               remove = document.createElement("button"),
               c = item.configuration;
             entry.className = "playlist-item";
+            entry.draggable = true;
+            entry.addEventListener("dragstart", (event) => {
+              draggedPlaylistIndex = index;
+              entry.classList.add("dragging");
+              event.dataTransfer.effectAllowed = "move";
+            });
+            entry.addEventListener("dragend", () => {
+              draggedPlaylistIndex = -1;
+              entry.classList.remove("dragging");
+              entry.classList.remove("drag-over");
+            });
+            entry.addEventListener("dragover", (event) => {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              entry.classList.add("drag-over");
+            });
+            entry.addEventListener("dragleave", () => entry.classList.remove("drag-over"));
+            entry.addEventListener("drop", (event) => {
+              event.preventDefault();
+              entry.classList.remove("drag-over");
+              if (
+                draggedPlaylistIndex < 0 ||
+                draggedPlaylistIndex === index ||
+                playlistPlayback
+              )
+                return;
+              const [moved] = playlist.items.splice(draggedPlaylistIndex, 1);
+              playlist.items.splice(index, 0, moved);
+              draggedPlaylistIndex = -1;
+              updatePlaylistControls();
+              status("Playlist order updated.");
+            });
             details.className = "playlist-item-details";
             details.textContent = `${c.v} (${formatTime(c.start)}–${formatTime(c.end)})`;
             use.type = "button";
