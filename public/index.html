@@ -173,6 +173,25 @@
         flex-wrap: wrap;
         gap: 0.35rem;
       }
+      .panel-heading {
+        margin: 0 0 0.5rem;
+        font-size: 1rem;
+      }
+      .playlist-summary {
+        margin: 0.5rem 0 0;
+        color: var(--muted-foreground);
+      }
+      .playlist-items {
+        margin: 0.75rem 0;
+        padding-left: 1.5rem;
+      }
+      .playlist-item {
+        margin: 0.5rem 0;
+      }
+      .playlist-item-details {
+        display: inline-block;
+        margin-right: 0.35rem;
+      }
       .playback-scrubber {
         position: relative;
         height: 1.25rem;
@@ -423,6 +442,7 @@
       </div>
     </section>
     <section class="panel control">
+      <h2 class="panel-heading">Configuration File...</h2>
       <div class="json-controls">
         <button id="exportJson" type="button">Save JSON</button>
         <button id="importJson" type="button">Load JSON</button>
@@ -457,6 +477,21 @@
           <span id="playbackEndLabel">segment end</span>
         </div>
       </section>
+      <section class="panel">
+        <h2 class="panel-heading">Playlist</h2>
+        <button id="createPlaylist" type="button" disabled>
+          Create Playlist from Current
+        </button>
+        <ol id="playlistItems" class="playlist-items"></ol>
+        <div id="playlistActions" hidden>
+          <button id="addToPlaylist" type="button">Add Current Configuration</button>
+          <button id="playPlaylist" type="button">Play Playlist</button>
+          <button id="stopPlaylist" type="button">Stop Playlist</button>
+        </div>
+        <p id="playlistSummary" class="playlist-summary">
+          No playlist is being worked on.
+        </p>
+      </section>
     </aside>
     </main>
     <script>
@@ -467,7 +502,12 @@
         metadataTimer,
         token = 0,
         lastVolume = null,
-        drag = null;
+        drag = null,
+        playlist = null,
+        playlistPlayback = false,
+        playlistIndex = -1,
+        playlistPendingPlay = false,
+        playlistTransitioning = false;
       const $ = (id) => document.getElementById(id),
         clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const status = (m) => ($("status").textContent = m);
@@ -617,6 +657,139 @@
           },
         };
       }
+      function updatePlaylistControls() {
+        const button = $("createPlaylist");
+        let valid = false;
+        try {
+          config();
+          valid = true;
+        } catch (e) {}
+        button.disabled = !valid;
+        $("playlistActions").hidden = !playlist;
+        $("playlistItems").replaceChildren();
+        if (playlist) {
+          playlist.items.forEach((item, index) => {
+            const entry = document.createElement("li"),
+              details = document.createElement("span"),
+              use = document.createElement("button"),
+              remove = document.createElement("button"),
+              c = item.configuration;
+            entry.className = "playlist-item";
+            details.className = "playlist-item-details";
+            details.textContent = `${c.v} (${formatTime(c.start)}–${formatTime(c.end)})`;
+            use.type = "button";
+            use.textContent = "Use";
+            use.onclick = () => applyImportedConfiguration({
+              videoId: c.v,
+              start: c.start,
+              end: c.end,
+              fadein: c.fadein,
+              fadeout: c.fadeout,
+              volume: c.volume,
+              loop: c.loop,
+              autoplay: c.autoplay,
+            });
+            remove.type = "button";
+            remove.textContent = "Remove";
+            remove.onclick = () => {
+              if (playlistPlayback) stopPlaylist();
+              playlist.items.splice(index, 1);
+              if (!playlist.items.length) playlist = null;
+              updatePlaylistControls();
+            };
+            entry.append(details, use, remove);
+            $("playlistItems").append(entry);
+          });
+        }
+        $("playlistSummary").textContent = playlist
+          ? `Playlist in progress: ${playlist.items.length} configuration${playlist.items.length === 1 ? "" : "s"}.`
+          : "No playlist is being worked on.";
+      }
+      function createPlaylistFromCurrent() {
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        if (
+          playlist &&
+          !window.confirm(
+            "A playlist is already being worked on. Replace it with a new playlist from the current configuration?",
+          )
+        )
+          return;
+        playlist = {
+          format: "youtube-segment-player",
+          version: 1,
+          type: "playlist",
+          items: [{ configuration: configurationDocument(c).configuration }],
+        };
+        updatePlaylistControls();
+        status("Playlist created from the current configuration.");
+      }
+      function addCurrentToPlaylist() {
+        let c;
+        try {
+          c = config();
+        } catch (e) {
+          return status(e.message);
+        }
+        if (!playlist) return createPlaylistFromCurrent();
+        playlist.items.push({ configuration: configurationDocument(c).configuration });
+        updatePlaylistControls();
+        status("Current configuration added to the playlist.");
+      }
+      function stopPlaylist() {
+        playlistPlayback = false;
+        playlistPendingPlay = false;
+        playlistTransitioning = false;
+        playlistIndex = -1;
+        token++;
+        stopTimer();
+        if (player) player.pauseVideo();
+        status("Playlist playback stopped.");
+      }
+      function loadPlaylistItem(index) {
+        if (!playlist || index < 0 || index >= playlist.items.length) {
+          playlistPlayback = false;
+          playlistPendingPlay = false;
+          playlistIndex = -1;
+          return status("Playlist completed.");
+        }
+        const c = playlist.items[index].configuration,
+          currentVideoId = extract($("video").value);
+        playlistIndex = index;
+        playlistTransitioning = true;
+        $("video").value = c.v;
+        setInput("start", c.start);
+        setInput("end", c.end);
+        setInput("fadein", c.fadein);
+        setInput("fadeout", c.fadeout);
+        setInput("volume", c.volume);
+        $("loop").checked = false;
+        $("autoplay").checked = false;
+        if (!player) {
+          playlistPendingPlay = true;
+          createPlayer(c.v);
+        } else if (currentVideoId !== c.v) {
+          duration = 0;
+          $("end").value = formatTime(c.end);
+          player.loadVideoById(c.v);
+          waitForDuration();
+        } else {
+          playlistPendingPlay = false;
+          play(false);
+          playlistTransitioning = false;
+        }
+        render();
+      }
+      function playPlaylist() {
+        if (!playlist || !playlist.items.length) return;
+        playlistPlayback = true;
+        playlistPendingPlay = true;
+        loadPlaylistItem(0);
+      }
       function exportJson() {
         let c;
         try {
@@ -699,6 +872,7 @@
         } catch (e) {
           $("configuredUrl").value = "Configuration is not valid yet.";
         }
+        updatePlaylistControls();
       }
       async function copyConfiguredUrl() {
         let url;
@@ -797,6 +971,11 @@
             status(
               `Video loaded. Duration: ${duration.toFixed(3)}s. Playback requires Play.`,
             );
+            if (playlistPlayback && playlistPendingPlay) {
+              playlistPendingPlay = false;
+              play(false);
+              playlistTransitioning = false;
+            }
           } else if (Date.now() - startedAt > 10000) {
             stopMetadataTimer();
             status("Video duration is not available yet. Try again shortly.");
@@ -852,6 +1031,12 @@
           lastVolume = v;
         }
       }
+      function advancePlaylist() {
+        if (!playlistPlayback || playlistTransitioning) return;
+        playlistTransitioning = true;
+        stopTimer();
+        loadPlaylistItem(playlistIndex + 1);
+      }
       function restartLoop(c) {
         token++;
         stopTimer();
@@ -876,6 +1061,9 @@
             stopTimer();
             if (c.loop) {
               restartLoop(c);
+            } else if (playlistPlayback) {
+              player.pauseVideo();
+              advancePlaylist();
             } else {
               player.pauseVideo();
               status(`Completed at ${now.toFixed(3)}s.`);
@@ -952,6 +1140,7 @@
         )
           stopTimer();
         if (e.data === YT.PlayerState.PLAYING && !timer) {
+          playlistTransitioning = false;
           try {
             monitor(config(), token);
           } catch (x) {
@@ -960,7 +1149,9 @@
         }
         if (e.data === YT.PlayerState.ENDED) {
           stopTimer();
-          if ($("loop").checked) {
+          if (playlistPlayback) {
+            advancePlaylist();
+          } else if ($("loop").checked) {
             try {
               restartLoop(config());
             } catch (x) {
@@ -1060,7 +1251,10 @@
         seekPlayback({ clientX: box.left + ((clamp(time, c.start, c.end) - c.start) / (c.end - c.start)) * box.width });
       });
       ["start", "end", "fadein", "fadeout", "volume"].forEach((id) =>
-        $(id).addEventListener("input", render),
+        $(id).addEventListener("input", () => {
+          render();
+          updatePlaylistControls();
+        }),
       );
       ["start", "end", "fadein", "fadeout", "volume"].forEach((id) =>
         $(id).addEventListener("change", () => {
@@ -1081,6 +1275,10 @@
       $("copyConfiguredUrl").onclick = copyConfiguredUrl;
       $("exportJson").onclick = exportJson;
       $("importJson").onclick = () => $("jsonFile").click();
+      $("createPlaylist").onclick = createPlaylistFromCurrent;
+      $("addToPlaylist").onclick = addCurrentToPlaylist;
+      $("playPlaylist").onclick = playPlaylist;
+      $("stopPlaylist").onclick = stopPlaylist;
       $("jsonFile").onchange = async () => {
         const file = $("jsonFile").files[0];
         $("jsonFile").value = "";
@@ -1112,6 +1310,7 @@
       $("video").onchange = () => {
         const id = extract($("video").value);
         if (!id) {
+          updatePlaylistControls();
           status("Enter a valid YouTube video URL or ID.");
           return;
         }
@@ -1131,6 +1330,7 @@
           waitForDuration();
         }
         updateConfiguredUrl();
+        updatePlaylistControls();
       };
       ["loop", "autoplay"].forEach((id) =>
         $(id).addEventListener("change", updateConfiguredUrl),
