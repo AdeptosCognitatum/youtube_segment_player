@@ -11,6 +11,7 @@
         --page-foreground: #f2f4f8;
         --muted-foreground: #b8c0cc;
         --control-background: #242831;
+        --button-background: #404864;
         --control-border: #707887;
         --track-background: #454b57;
         --selected-background: #4d91cf;
@@ -23,6 +24,7 @@
         --page-foreground: #111111;
         --muted-foreground: #4f5661;
         --control-background: #ffffff;
+        --button-background: #eef1f5;
         --control-border: #777777;
         --track-background: #dddddd;
         --selected-background: #75aadb;
@@ -74,7 +76,7 @@
         margin: 0.35rem 0.35rem 0.65rem 0;
         padding: 0.4rem 0.7rem;
         color: var(--page-foreground);
-        background: var(--control-background);
+        background: var(--button-background);
         border: 1px solid var(--control-border);
       }
       button:active {
@@ -211,6 +213,32 @@
         margin: 0 0 0.5rem;
         font-size: 1rem;
       }
+      .editor-panel {
+        display: grid;
+        grid-template-columns: minmax(12rem, 45%) minmax(0, 1fr);
+        column-gap: 1rem;
+      }
+      .editor-panel-heading {
+        grid-column: 1;
+        grid-row: 1;
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      .editor-panel-fields {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+      }
+      .editor-panel-timeline,
+      .editor-panel-envelope {
+        grid-column: 1 / -1;
+      }
+      .editor-panel-timeline {
+        grid-row: 2;
+      }
+      .editor-panel-envelope {
+        grid-row: 2;
+      }
       .playlist-header {
         display: grid;
         grid-template-columns: auto auto minmax(12rem, 1fr);
@@ -297,7 +325,7 @@
       }
       .playback-scrubber {
         position: relative;
-        height: 1.5rem;
+        height: 0.875rem;
         margin: 1rem 0 0.35rem;
         background: var(--track-background);
         border-radius: 0.4375rem;
@@ -370,7 +398,7 @@
       }
       .envelope {
         position: relative;
-        height: 130px;
+        height: 121px;
         border: 1px solid var(--control-border);
         background: var(--envelope-background);
         touch-action: none;
@@ -421,6 +449,23 @@
         cursor: ns-resize;
       }
       @media (max-width: 800px) {
+        .editor-panel {
+          grid-template-columns: 1fr;
+        }
+        .editor-panel-heading,
+        .editor-panel-fields,
+        .editor-panel-timeline,
+        .editor-panel-envelope {
+          grid-column: 1;
+        }
+        .editor-panel-heading {
+          grid-row: auto;
+        }
+        .editor-panel-fields,
+        .editor-panel-timeline,
+        .editor-panel-envelope {
+          grid-row: auto;
+        }
         .top-bar {
           grid-template-columns: 1fr;
         }
@@ -461,7 +506,9 @@
     </div>
     <main class="page-layout">
     <div class="controls-column">
-    <section class="panel">
+    <section class="panel editor-panel">
+      <h2 class="editor-panel-heading">Video Segment Selection</h2>
+      <div class="editor-panel-fields">
     <label
       >Video URL or ID
       <input
@@ -470,7 +517,7 @@
         style="width: 100%"
         autocomplete="off"
     /></label>
-    <section class="control">
+    <div class="control">
       <label
         >Start
         <input id="start" type="text" inputmode="numeric" value="00:00:00" />
@@ -480,6 +527,9 @@
         <input id="end" type="text" inputmode="numeric" placeholder="HH:MM:SS" />
         (HH:MM:SS)</label
       >
+    </div>
+    </div>
+    <div class="editor-panel-timeline">
       <div
         id="timeline"
         class="track"
@@ -501,9 +551,11 @@
       <div class="axis">
         <span>0</span><span id="durationLabel">duration unavailable</span>
       </div>
+    </div>
     </section>
-    </section>
-    <section class="panel control">
+    <section class="panel editor-panel">
+      <h2 class="editor-panel-heading">Audio Fade-in/Fade-out Controls</h2>
+      <div class="editor-panel-fields">
       <label
         >Fade-in
         <input id="fadein" type="number" min="0" step="0.001" value="0" />
@@ -523,6 +575,8 @@
           value="100"
         />%</label
       >
+      </div>
+      <div class="editor-panel-envelope">
       <div id="envelope" class="envelope" aria-label="Audio envelope graph">
         <svg
           aria-hidden="true"
@@ -552,6 +606,7 @@
         >🔊</button>
       </div>
       <div class="axis"><span>segment start</span><span>segment end</span></div>
+      </div>
     </section>
     <section class="panel">
       <div class="playback-toolbar">
