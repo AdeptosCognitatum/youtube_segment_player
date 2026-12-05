@@ -199,6 +199,9 @@
         display: inline-block;
         margin-right: 0.35rem;
       }
+      .playlist-remove-confirm {
+        margin-top: 0.35rem;
+      }
       .playback-scrubber {
         position: relative;
         height: 1.25rem;
@@ -689,6 +692,9 @@
               details = document.createElement("span"),
               use = document.createElement("button"),
               remove = document.createElement("button"),
+              confirmation = document.createElement("div"),
+              cancelRemove = document.createElement("button"),
+              confirmRemove = document.createElement("button"),
               c = item.configuration;
             entry.className = "playlist-item";
             entry.draggable = true;
@@ -739,13 +745,30 @@
             });
             remove.type = "button";
             remove.textContent = "Remove";
+            remove.setAttribute("aria-expanded", "false");
+            confirmation.className = "playlist-remove-confirm";
+            confirmation.hidden = true;
+            confirmation.append("Remove this configuration? ");
+            cancelRemove.type = "button";
+            cancelRemove.textContent = "Cancel";
+            confirmRemove.type = "button";
+            confirmRemove.textContent = "Remove";
+            confirmation.append(cancelRemove, confirmRemove);
             remove.onclick = () => {
+              confirmation.hidden = false;
+              remove.setAttribute("aria-expanded", "true");
+            };
+            cancelRemove.onclick = () => {
+              confirmation.hidden = true;
+              remove.setAttribute("aria-expanded", "false");
+            };
+            confirmRemove.onclick = () => {
               if (playlistPlayback) stopPlaylist();
               playlist.items.splice(index, 1);
               if (!playlist.items.length) playlist = null;
               updatePlaylistControls();
             };
-            entry.append(details, use, remove);
+            entry.append(details, use, remove, confirmation);
             $("playlistItems").append(entry);
           });
         }
