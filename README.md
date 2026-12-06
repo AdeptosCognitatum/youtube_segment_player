@@ -2,6 +2,9 @@
 
 A local-first browser player for playing a selected segment of an existing YouTube video, with configurable audio fades.
 
+Now deployed to the Web via Cloudflare at:
+- https://youtube-segment-player-ad5.pages.dev/
+
 ## Why this exists
 
 YouTube provides the video stream, but its normal player does not provide a simple, portable way to play only a chosen interval with a fade-out. This project supplies a small player for that purpose without downloading, re-encoding, or redistributing video content.
