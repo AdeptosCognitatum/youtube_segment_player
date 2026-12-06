@@ -272,6 +272,18 @@
       .playlist-scroll-container {
         position: relative;
       }
+      .playlist-lock-indicator {
+        position: absolute;
+        top: 0.15rem;
+        left: 0.25rem;
+        z-index: 2;
+        font-size: 1rem;
+        line-height: 1;
+        pointer-events: none;
+      }
+      .playlist-lock-indicator[hidden] {
+        display: none;
+      }
       .scroll-indicator {
         position: absolute;
         left: 0.2rem;
@@ -698,6 +710,14 @@
         </div>
         <div class="playlist-scroll-container">
           <span
+            id="playlistLockIndicator"
+            class="playlist-lock-indicator"
+            role="img"
+            aria-label="Playlist locked while playing"
+            title="Playlist ordering is locked while playing"
+            hidden
+          >🔒</span>
+          <span
             id="playlistScrollUp"
             class="scroll-indicator scroll-indicator-up"
             aria-hidden="true"
@@ -903,6 +923,7 @@
         button.disabled = !valid;
         $("playlistActions").hidden = !playlist;
         $("savePlaylist").disabled = !playlist;
+        $("playlistLockIndicator").hidden = !playlist || !playlistPlayback;
         $("playlistName").value = playlist ? playlist.name : $("playlistName").value;
         $("playlistItems").replaceChildren();
         if (playlist) {
@@ -1180,6 +1201,7 @@
         token++;
         stopTimer();
         if (player) player.pauseVideo();
+        updatePlaylistControls();
         status("Playlist playback stopped.");
       }
       function loadPlaylistItem(index) {
@@ -1187,6 +1209,7 @@
           playlistPlayback = false;
           playlistPendingPlay = false;
           playlistIndex = -1;
+          updatePlaylistControls();
           return status("Playlist completed.");
         }
         const c = playlist.items[index].configuration,
@@ -1223,6 +1246,7 @@
         if (!playlist || !playlist.items.length) return;
         playlistPlayback = true;
         playlistPendingPlay = true;
+        updatePlaylistControls();
         loadPlaylistItem(0);
       }
       function exportJson() {
